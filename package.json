@@ -1,8 +1,8 @@
 {
   "name": "8051-asm-lang",
-  "displayName": "MCS-51/251 Assembly (A51/A251)",
-  "description": "Syntax highlighting, formatting, diagnostics, hover reference, IntelliSense and a simulator-backed debugger for MCS-51 (A51) and MCS-251 (A251) assembly.",
-  "version": "0.2.0",
+  "displayName": "8051 / MCS-251 Assembly (A51, A251) + Debugger",
+  "description": "8051 (MCS-51) and MCS-251 assembly in the Keil A51/A251 dialect: syntax highlighting, formatting, diagnostics, IntelliSense, and a built-in simulator and debugger.",
+  "version": "0.2.1",
   "private": true,
   "license": "MIT",
   "publisher": "qmkc",
@@ -17,21 +17,39 @@
   "homepage": "https://github.com/qmkc/vscode-8051-asm-lang#readme",
   "keywords": [
     "8051",
+    "8052",
+    "80c51",
     "mcs-51",
+    "mcs51",
     "mcs-251",
+    "80251",
     "a51",
     "a251",
-    "assembly",
     "keil",
-    "microcontroller"
+    "asm",
+    "assembly",
+    "assembler",
+    "simulator",
+    "emulator",
+    "debugger",
+    "microcontroller",
+    "mcu",
+    "intel",
+    "at89c51",
+    "at89s52",
+    "stc",
+    "formatter",
+    "syntax highlighting"
   ],
   "engines": {
     "vscode": "^1.90.0"
   },
   "categories": [
     "Programming Languages",
+    "Debuggers",
     "Linters",
-    "Formatters"
+    "Formatters",
+    "Snippets"
   ],
   "scripts": {
     "vscode:prepublish": "pnpm run build",

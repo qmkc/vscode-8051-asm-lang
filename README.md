@@ -1,4 +1,4 @@
-# MCS-51/251 Assembly (A51/A251)
+# 8051 / MCS-251 Assembly (A51, A251) + Debugger
 
 VS Code language support and a simulator-backed debugger for MCS-51 (8051)
 and MCS-251 assembly in the Keil A51/A251 dialect. Assembling, formatting

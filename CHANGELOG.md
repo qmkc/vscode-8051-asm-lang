@@ -1,5 +1,11 @@
 # Change Log
 
+## [0.2.1]
+
+- The extension's name says "8051" again, and its description, keywords
+  and categories cover what it does (a debugger and simulator, snippets),
+  so that a search for 8051 finds it. No change in behaviour.
+
 ## [0.2.0]
 
 Rebuilt on `@mcs-runtime/core`, an assembler and simulator for MCS-51 and
