@@ -18,8 +18,6 @@ run outside the extension.
 
 ## Features
 
-![Syntax highlighting](assets/highlighting.png)
-
 - Syntax highlighting. The keyword lists are generated from the
   assembler's own mnemonic and directive tables.
 - Diagnostics from the assembler as you type, including errors inside
