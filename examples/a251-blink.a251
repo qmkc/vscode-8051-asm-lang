@@ -1,0 +1,15 @@
+; MCS-251/A251 (Area III) demo - extended registers and signed compare/branch.
+        ORG     0H
+MAIN:
+        MOV     WR0,#1000H
+        MOV     WR2,#2000H
+        ADD     WR0,WR2
+        CMP     WR0,WR2
+        JSG     BIGGER
+        SJMP    DONE
+
+BIGGER: MOV     R8,#1
+
+DONE:   SJMP    DONE
+
+        END

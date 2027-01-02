@@ -1,14 +1,5 @@
 {
-  "Cannot find a definition for label '{0}'.": "找不到標籤 '{0}' 的定義。",
-  "Indirect addressing '{0}' is invalid - only @R0 and @R1 are addressable.": "間接定址 '{0}' 不合法——只有 @R0 和 @R1 可定址。",
-  "Unknown instruction or directive '{0}'.": "未知的指令或偽指令 '{0}'。",
-  "'{0}' expects {1} operand(s), found {2}.": "'{0}' 需要 {1} 個運算元，但找到 {2} 個。",
-  "'ENDIF' without matching 'IF'.": "'ENDIF' 沒有對應的 'IF'。",
-  "'ENDM' without matching 'MACRO' or 'REPT'.": "'ENDM' 沒有對應的 'MACRO' 或 'REPT'。",
-  "'ENDW' without matching 'WHILE'.": "'ENDW' 沒有對應的 'WHILE'。",
-  "'{0}' block is never closed.": "'{0}' 區塊未結束。",
   "Symbol '{0}' is defined more than once.": "符號 '{0}' 被重複定義。",
-  "{0} - {1} operand(s)": "{0} — {1} 個運算元",
   "{0} - defined at line {1}": "{0} — 定義於第 {1} 行",
   "Skip this line ({0})": "跳過這行（{0}）",
   "Disable this rule ({0})": "關閉此規則（{0}）",
@@ -16,5 +7,12 @@
   "Change to '{0}'": "改成 '{0}'",
   "Nothing to rename here.": "這裡沒有可以重新命名的東西。",
   "Only a label, constant (EQU/SET/BIT/.../SEGMENT), or macro defined in this file can be renamed.": "只有本檔案中定義的標籤、常數（EQU/SET/BIT/.../SEGMENT）或巨集可以重新命名。",
-  "'{0}' is not a valid A51 symbol name.": "'{0}' 不是合法的 A51 符號名稱。"
+  "'{0}' is not a valid symbol name.": "'{0}' 不是合法的符號名稱。",
+  "'{0}' is a LOCAL name scoped to one macro - renaming it here could also rewrite an unrelated same-named LOCAL inside a different macro.": "'{0}' 是只屬於單一巨集的 LOCAL 名稱——在這裡重新命名，可能會連帶改到另一個巨集中同名但無關的 LOCAL。",
+  "No \"program\" is set in the launch configuration.": "啟動組態中沒有設定 \"program\"。",
+  "A register, SFR, label or memory address to watch": "要監看的暫存器、SFR、標籤或記憶體位址",
+  "Number format of the MCS Live view": "MCS Live 面板的數字格式",
+  "Text to send to the program's serial port": "要送到程式序列埠的文字",
+  "New value of {0}: a number (0x1F, 1FH, 0b1010, 31) or an expression (~R1, A | 0x80)": "{0} 的新值：數字（0x1F、1FH、0b1010、31）或運算式（~R1、A | 0x80）",
+  "Click to pull this pin low or release it": "按一下把這支腳位拉低或放開"
 }

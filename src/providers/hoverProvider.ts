@@ -1,45 +1,47 @@
 import * as vscode from 'vscode';
+import {
+  stripComment,
+  type Analysis,
+  type Runtime,
+  type SymbolDef,
+  type SymbolKind,
+} from '@mcs-runtime/core';
 
-import { indexDocument, SymbolDef, SymbolKind } from '../language/symbolIndex';
+import { dialectOfLanguage } from '../dialect';
 import { lookupOpcodeEntry } from '../language/opcodeTable';
 import {
   matchEncoding,
+  renderDescriptionOnlyMarkdown,
   renderHoverMarkdown,
   renderSymbolHoverMarkdown,
   splitTopLevelOperands,
 } from '../language/hoverLogic';
 import { getCatalog, LocaleCatalog, resolveLocale } from '../language/locales';
-import {
-  ASSIGN_DEF_RE,
-  LABEL_DEF_RE,
-  MACRO_DEF_RE,
-  MNEMONIC_RE,
-  findEndLineIndex,
-  stripComment,
-} from '../language/parsing';
+import { findEndLineIndex } from '../language/parsing';
+import { describeRegister } from '../language/registerDocs';
+import { analyzeDocument, toRange, wordRangeAt } from './document';
 
-const IDENT_RE = /[A-Za-z_?][A-Za-z0-9_?]*/;
-
-function findEnclosingLabel(
-  document: vscode.TextDocument,
-  fromLine: number,
-): string | undefined {
-  for (let line = fromLine; line >= 0; line--) {
-    const text = stripComment(document.lineAt(line).text);
-    const match = LABEL_DEF_RE.exec(text);
-    if (match) {
-      return match[1];
+/** The nearest label at or before `line` (0-indexed). */
+function findEnclosingLabel(analysis: Analysis, line: number): string | undefined {
+  let best: SymbolDef | undefined;
+  for (const defs of analysis.symbols.values()) {
+    for (const def of defs) {
+      if (def.kind === 'label' && def.line <= line && (!best || def.line > best.line)) {
+        best = def;
+      }
     }
   }
-  return undefined;
+  return best?.name;
 }
 
-export class A51HoverProvider implements vscode.HoverProvider {
+export class CatalogHoverProvider implements vscode.HoverProvider {
+  constructor(private readonly rt: Runtime) {}
+
   provideHover(
     document: vscode.TextDocument,
     position: vscode.Position,
   ): vscode.ProviderResult<vscode.Hover> {
-    const wordRange = document.getWordRangeAtPosition(position, IDENT_RE);
+    const wordRange = wordRangeAt(document, position);
     if (!wordRange) {
       return undefined;
     }
@@ -50,103 +52,83 @@ export class A51HoverProvider implements vscode.HoverProvider {
     }
     const endIdx = findEndLineIndex(lines);
     if (endIdx !== -1 && position.line > endIdx) {
-      return undefined; // past a top-level END - A51 stops assembling there.
+      return undefined; // past a top-level END - assembly stops there.
     }
 
     const catalog = getCatalog(resolveLocale(vscode.env.language));
-    const index = indexDocument(document);
+    const analysis = analyzeDocument(this.rt, document);
 
     return (
-      this.tryMnemonicHover(document, position, wordRange, catalog, index) ??
-      this.trySymbolHover(document, wordRange, catalog, index)
+      this.tryMnemonicHover(document, position, wordRange, catalog, analysis) ??
+      this.trySymbolHover(wordRange, document, catalog, analysis) ??
+      this.tryRegisterHover(wordRange, document)
     );
   }
 
-  /** Hover for the line's own mnemonic (built-in opcode reference, or the `CALL` pseudo-instruction note). */
+  /** Checked last, so a user symbol spelt like a register wins. */
+  private tryRegisterHover(
+    wordRange: vscode.Range,
+    document: vscode.TextDocument,
+  ): vscode.Hover | undefined {
+    const word = document.getText(wordRange);
+    const { registers } = this.rt.catalog(dialectOfLanguage(document.languageId));
+    const description = describeRegister(registers, word);
+    return description
+      ? new vscode.Hover(new vscode.MarkdownString(description), wordRange)
+      : undefined;
+  }
+
+  /** The opcode-table reference for a classic mnemonic; description
+   * only for an MCS-251 one, which has no table entry. */
   private tryMnemonicHover(
     document: vscode.TextDocument,
     position: vscode.Position,
     wordRange: vscode.Range,
     catalog: LocaleCatalog,
-    index: Map<string, SymbolDef[]>,
+    analysis: Analysis,
   ): vscode.Hover | undefined {
-    const lineText = document.lineAt(position.line).text;
-    const text = stripComment(lineText);
-
-    let rest = text;
-    let col = 0;
-    const labelMatch = LABEL_DEF_RE.exec(text);
-    if (labelMatch) {
-      rest = labelMatch[2];
-      col = text.length - rest.length;
-    } else if (ASSIGN_DEF_RE.exec(text) ?? MACRO_DEF_RE.exec(text)) {
-      return undefined; // "NAME EQU/SET/.../MACRO" lines are definitions, not instructions.
-    }
-
-    const mnemonicMatch = MNEMONIC_RE.exec(rest);
-    if (!mnemonicMatch || !mnemonicMatch[1]) {
+    const at = analysis.mnemonicAt(position.line);
+    if (!at) {
       return undefined;
     }
-    const mnemonicToken = mnemonicMatch[1];
-    const mnemonicCol = col + rest.indexOf(mnemonicToken);
-    const mnemonicRange = new vscode.Range(
-      position.line,
-      mnemonicCol,
-      position.line,
-      mnemonicCol + mnemonicToken.length,
-    );
-
-    if (
-      wordRange.start.line !== position.line ||
-      wordRange.start.character !== mnemonicRange.start.character ||
-      wordRange.end.character !== mnemonicRange.end.character
-    ) {
-      return undefined; // hovering over something other than this line's mnemonic.
+    const mnemonicRange = toRange(at);
+    if (!wordRange.isEqual(mnemonicRange)) {
+      return undefined;
     }
 
-    const mnemonicUpper = mnemonicToken.toUpperCase();
-    const operandText = (mnemonicMatch[2] ?? '').trim();
+    const mnemonicUpper = at.token.toUpperCase();
+    const lineText = stripComment(document.lineAt(position.line).text);
+    const operandText = lineText.slice(at.character + at.length).trim();
 
-    if (mnemonicUpper === 'CALL') {
-      return new vscode.Hover(
-        new vscode.MarkdownString(catalog.ui.callPseudoInstruction),
-        mnemonicRange,
-      );
-    }
+    const label = findEnclosingLabel(analysis, position.line);
 
     const entry = lookupOpcodeEntry(mnemonicUpper);
     if (!entry) {
-      return undefined; // not a mnemonic we have opcode data for - maybe a macro call.
+      const markdown = renderDescriptionOnlyMarkdown(catalog, mnemonicUpper, operandText, label);
+      return markdown
+        ? new vscode.Hover(new vscode.MarkdownString(markdown), mnemonicRange)
+        : undefined;
     }
 
     const operandTexts = splitTopLevelOperands(operandText);
     const symbolKindOf = (name: string): SymbolKind | undefined =>
-      index.get(name.toUpperCase())?.[0]?.kind;
+      analysis.symbols.get(name.toUpperCase())?.[0]?.kind;
     const match = matchEncoding(entry, operandTexts, symbolKindOf);
 
-    const label = findEnclosingLabel(document, position.line);
-    const markdown = renderHoverMarkdown(
-      catalog,
-      mnemonicUpper,
-      operandText,
-      entry,
-      match,
-      label,
-    );
-
+    const markdown = renderHoverMarkdown(catalog, mnemonicUpper, operandText, entry, match, label);
     return new vscode.Hover(new vscode.MarkdownString(markdown), mnemonicRange);
   }
 
-  /** Hover for a bare reference to a label/EQU/SET/BIT/data/macro symbol - its kind, value/params, defining line, and the doc comment directly above its definition, if any. */
+  /** Hover for a bare reference to a label/EQU/SET/BIT/data/macro symbol. */
   private trySymbolHover(
-    document: vscode.TextDocument,
     wordRange: vscode.Range,
+    document: vscode.TextDocument,
     catalog: LocaleCatalog,
-    index: Map<string, SymbolDef[]>,
+    analysis: Analysis,
   ): vscode.Hover | undefined {
     const word = document.getText(wordRange);
-    const defs = index.get(word.toUpperCase());
-    if (!defs || defs.length === 0) {
+    const defs = analysis.symbols.get(word.toUpperCase());
+    if (!defs) {
       return undefined;
     }
 

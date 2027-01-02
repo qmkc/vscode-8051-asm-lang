@@ -1,6 +1,7 @@
 import { defineConfig } from '@vscode/test-cli';
 
+// Built by `node scripts/test.js --integration`.
 export default defineConfig({
-  files: 'out/test/**/*.test.js',
-  version: '1.144.0',
+  files: 'out/test/integration.test.cjs',
+  version: '1.90.0',
 });

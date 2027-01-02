@@ -1,17 +1,11 @@
 import * as vscode from 'vscode';
+import type { Runtime, SymbolKind } from '@mcs-runtime/core';
 
-import { indexDocument, SymbolKind } from '../language/symbolIndex';
-import {
-  DIRECTIVES,
-  INSTRUCTIONS,
-  REGISTERS,
-} from '../language/instructionSet';
+import { dialectOfLanguage } from '../dialect';
 import { getCatalog, resolveLocale } from '../language/locales';
+import { analyzeDocument } from './document';
 
-const SYMBOL_KIND_TO_COMPLETION_KIND: Record<
-  SymbolKind,
-  vscode.CompletionItemKind
-> = {
+const KINDS: Record<SymbolKind, vscode.CompletionItemKind> = {
   label: vscode.CompletionItemKind.Reference,
   equ: vscode.CompletionItemKind.Constant,
   set: vscode.CompletionItemKind.Constant,
@@ -20,61 +14,32 @@ const SYMBOL_KIND_TO_COMPLETION_KIND: Record<
   macro: vscode.CompletionItemKind.Function,
 };
 
-function buildInstructionItems(): vscode.CompletionItem[] {
-  const catalog = getCatalog(resolveLocale(vscode.env.language));
-  return INSTRUCTIONS.map((instr) => {
-    const item = new vscode.CompletionItem(
-      instr.mnemonic,
-      vscode.CompletionItemKind.Keyword,
-    );
-    item.detail = vscode.l10n.t(
-      '{0} - {1} operand(s)',
-      instr.mnemonic,
-      instr.operands.join('/'),
-    );
-    // Prefer the fuller, localized opcode-reference description; fall back
-    // to the English one-liner for mnemonics without opcode table data.
-    item.documentation =
-      catalog.instructions[instr.mnemonic]?.description ?? instr.summary;
-    return item;
-  });
-}
+/** Offers the assembler's own mnemonics, directives and registers for
+ * the document's dialect, plus the symbols the document defines. */
+export class CatalogCompletionProvider implements vscode.CompletionItemProvider {
+  constructor(private readonly rt: Runtime) {}
 
-const DIRECTIVE_ITEMS = DIRECTIVES.map(
-  (directive) =>
-    new vscode.CompletionItem(directive, vscode.CompletionItemKind.Keyword),
-);
+  provideCompletionItems(document: vscode.TextDocument): vscode.CompletionItem[] {
+    const prose = getCatalog(resolveLocale(vscode.env.language));
+    const words = this.rt.catalog(dialectOfLanguage(document.languageId));
+    const items: vscode.CompletionItem[] = [];
 
-const REGISTER_ITEMS = REGISTERS.map(
-  (register) =>
-    new vscode.CompletionItem(register, vscode.CompletionItemKind.Variable),
-);
-
-export class A51CompletionProvider implements vscode.CompletionItemProvider {
-  provideCompletionItems(
-    document: vscode.TextDocument,
-  ): vscode.CompletionItem[] {
-    const items: vscode.CompletionItem[] = [
-      ...buildInstructionItems(),
-      ...DIRECTIVE_ITEMS,
-      ...REGISTER_ITEMS,
-    ];
-
-    const index = indexDocument(document);
-    for (const [name, defs] of index) {
-      const def = defs[0];
-      const item = new vscode.CompletionItem(
-        name,
-        SYMBOL_KIND_TO_COMPLETION_KIND[def.kind],
-      );
-      item.detail = vscode.l10n.t(
-        '{0} - defined at line {1}',
-        def.kind,
-        def.line + 1,
-      );
+    for (const mnemonic of words.mnemonics) {
+      const item = new vscode.CompletionItem(mnemonic, vscode.CompletionItemKind.Keyword);
+      item.documentation = prose.instructions[mnemonic]?.description;
       items.push(item);
     }
-
+    for (const directive of words.directives) {
+      items.push(new vscode.CompletionItem(directive, vscode.CompletionItemKind.Keyword));
+    }
+    for (const register of words.registers) {
+      items.push(new vscode.CompletionItem(register, vscode.CompletionItemKind.Variable));
+    }
+    for (const [def] of analyzeDocument(this.rt, document).symbols.values()) {
+      const item = new vscode.CompletionItem(def.name, KINDS[def.kind]);
+      item.detail = vscode.l10n.t('{0} - defined at line {1}', def.kind, def.line + 1);
+      items.push(item);
+    }
     return items;
   }
 }

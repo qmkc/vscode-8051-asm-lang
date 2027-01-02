@@ -1,102 +1,45 @@
 import * as vscode from 'vscode';
 
-import { buildDiagnostics } from './providers/diagnostics';
+import { activateDebug } from './debug/activateDebug';
+import { LANGUAGE_IDS } from './dialect';
+import { FormattingProvider } from './formatting/formatter';
 import {
-  A51CodeActionProvider,
-  DISABLE_RULE_COMMAND,
+  CatalogCodeActionProvider,
   disableDiagnosticRule,
+  DISABLE_RULE_COMMAND,
 } from './providers/codeActionProvider';
-import { A51DefinitionProvider } from './providers/definitionProvider';
-import {
-  A51FormattingProvider,
-  A51RangeFormattingProvider,
-} from './formatting/formatter';
-import { A51CompletionProvider } from './providers/completionProvider';
-import { A51HoverProvider } from './providers/hoverProvider';
-import { A51DocumentSymbolProvider } from './providers/documentSymbolProvider';
-import { A51FoldingRangeProvider } from './providers/foldingProvider';
-import { A51ReferenceProvider } from './providers/referenceProvider';
-import { A51RenameProvider } from './providers/renameProvider';
-
-const LANGUAGE_ID = 'a51';
+import { CatalogCompletionProvider } from './providers/completionProvider';
+import { SymbolDefinitionProvider } from './providers/definitionProvider';
+import { registerDiagnostics } from './providers/diagnostics';
+import { SymbolDocumentSymbolProvider } from './providers/documentSymbolProvider';
+import { BlockFoldingRangeProvider } from './providers/foldingProvider';
+import { CatalogHoverProvider } from './providers/hoverProvider';
+import { SymbolReferenceProvider } from './providers/referenceProvider';
+import { SymbolRenameProvider } from './providers/renameProvider';
+import { loadBundledRuntime } from './runtime';
 
 export function activate(context: vscode.ExtensionContext): void {
-  const diagnosticCollection =
-    vscode.languages.createDiagnosticCollection(LANGUAGE_ID);
-  context.subscriptions.push(diagnosticCollection);
+  const rt = loadBundledRuntime();
+  const formatting = new FormattingProvider(rt);
+  const { languages } = vscode;
 
-  const refreshDiagnostics = (doc: vscode.TextDocument) => {
-    if (doc.languageId !== LANGUAGE_ID) {
-      return;
-    }
-    diagnosticCollection.set(doc.uri, buildDiagnostics(doc));
-  };
-
-  if (vscode.window.activeTextEditor) {
-    refreshDiagnostics(vscode.window.activeTextEditor.document);
-  }
-
+  activateDebug(context, rt);
   context.subscriptions.push(
-    vscode.workspace.onDidOpenTextDocument(refreshDiagnostics),
-    vscode.workspace.onDidChangeTextDocument((e) =>
-      refreshDiagnostics(e.document),
-    ),
-    vscode.workspace.onDidSaveTextDocument(refreshDiagnostics),
-    vscode.workspace.onDidCloseTextDocument((doc) =>
-      diagnosticCollection.delete(doc.uri),
-    ),
-    vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('a51.diagnostics')) {
-        vscode.workspace.textDocuments.forEach(refreshDiagnostics);
-      }
+    registerDiagnostics(rt),
+    languages.registerDefinitionProvider(LANGUAGE_IDS, new SymbolDefinitionProvider(rt)),
+    languages.registerReferenceProvider(LANGUAGE_IDS, new SymbolReferenceProvider(rt)),
+    languages.registerRenameProvider(LANGUAGE_IDS, new SymbolRenameProvider(rt)),
+    languages.registerDocumentSymbolProvider(LANGUAGE_IDS, new SymbolDocumentSymbolProvider(rt)),
+    languages.registerFoldingRangeProvider(LANGUAGE_IDS, new BlockFoldingRangeProvider()),
+    languages.registerDocumentFormattingEditProvider(LANGUAGE_IDS, formatting),
+    languages.registerDocumentRangeFormattingEditProvider(LANGUAGE_IDS, formatting),
+    languages.registerCompletionItemProvider(LANGUAGE_IDS, new CatalogCompletionProvider(rt)),
+    languages.registerHoverProvider(LANGUAGE_IDS, new CatalogHoverProvider(rt)),
+    languages.registerCodeActionsProvider(LANGUAGE_IDS, new CatalogCodeActionProvider(rt), {
+      providedCodeActionKinds: CatalogCodeActionProvider.providedCodeActionKinds,
     }),
-    vscode.languages.registerDocumentFormattingEditProvider(
-      LANGUAGE_ID,
-      new A51FormattingProvider(),
-    ),
-    vscode.languages.registerDocumentRangeFormattingEditProvider(
-      LANGUAGE_ID,
-      new A51RangeFormattingProvider(),
-    ),
-    vscode.languages.registerDefinitionProvider(
-      LANGUAGE_ID,
-      new A51DefinitionProvider(),
-    ),
-    vscode.languages.registerCompletionItemProvider(
-      LANGUAGE_ID,
-      new A51CompletionProvider(),
-    ),
-    vscode.languages.registerHoverProvider(LANGUAGE_ID, new A51HoverProvider()),
-    vscode.languages.registerDocumentSymbolProvider(
-      LANGUAGE_ID,
-      new A51DocumentSymbolProvider(),
-    ),
-    vscode.languages.registerFoldingRangeProvider(
-      LANGUAGE_ID,
-      new A51FoldingRangeProvider(),
-    ),
-    vscode.languages.registerReferenceProvider(
-      LANGUAGE_ID,
-      new A51ReferenceProvider(),
-    ),
-    vscode.languages.registerRenameProvider(
-      LANGUAGE_ID,
-      new A51RenameProvider(),
-    ),
-    vscode.languages.registerCodeActionsProvider(
-      LANGUAGE_ID,
-      new A51CodeActionProvider(),
-      {
-        providedCodeActionKinds: A51CodeActionProvider.providedCodeActionKinds,
-      },
-    ),
-    vscode.commands.registerCommand(
-      DISABLE_RULE_COMMAND,
-      disableDiagnosticRule,
-    ),
+    vscode.commands.registerCommand(DISABLE_RULE_COMMAND, disableDiagnosticRule),
   );
 }
 
-export function deactivate(): void {
-  // No teardown required.
-}
+export function deactivate(): void {}

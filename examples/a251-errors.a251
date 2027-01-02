@@ -1,0 +1,8 @@
+; Intentionally broken file - demonstrates MCS-251/A251-specific diagnostics.
+        ORG     0H
+START:
+        TRAP                            ; error: TRAP is decode-only, not assembleable
+        MOV     WR1,#1                  ; error: WR1 is not a valid WRj (even-numbered only)
+        MOV     DR2,#1                  ; error: DR2 is not a valid DRk
+
+        END

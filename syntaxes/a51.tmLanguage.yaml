@@ -15,10 +15,12 @@ patterns:
   - include: '#storage-def'
   - include: '#macro-def'
   - include: '#directive'
+  - include: '#directive-extra'
   - include: '#jump-target-cjne'
   - include: '#jump-target-bit'
   - include: '#jump-target'
   - include: '#instruction'
+  - include: '#instruction-extra'
   - include: '#bit-address'
   - include: '#sfr-bit'
   - include: '#sfr'
@@ -109,12 +111,33 @@ repository:
       '2':
         name: keyword.control.directive.a51
 
+  # Generated from the real assembler's own directive list
+  # (`mcs51_asm::known_directives`, via `mnemonics_51()`/`directives_51()`
+  # - see scripts/build-grammar.js) - can't drift from what `mcsAsm`
+  # diagnostics/completion/the assembler itself accept.
   directive:
-    match: '(?i)(?<![A-Za-z0-9_.])(ORG|END|EQU|SET|DATA|IDATA|XDATA|BIT|CODE|DBIT|DB|DW|DS|SEGMENT|RSEG|CSEG|DSEG|BSEG|ISEG|XSEG|PUBLIC|EXTRN|EXTERN|NAME|USING|PAGE|LOCAL|MACRO|ENDM|EXITM|IF|ELSEIF|ELSE|ENDIF|REPT|IRP|IRPC|WHILE|ENDW|AT|SFR|SBIT|INPAGE|INBLOCK|BITADDRESSABLE|UNIT|OVERLAYABLE)(?![A-Za-z0-9_.])'
+    match: '(?i)(?<![A-Za-z0-9_.])(__DIRECTIVES__)(?![A-Za-z0-9_.])'
     name: keyword.control.directive.a51
 
+  # Real Keil A51 directives this project's assembler never implemented
+  # (see `mcs51-asm`'s own doc comment on scope) - kept for highlighting
+  # generosity only, never fed to diagnostics/completion/the "did you
+  # mean X" quick-fix (those are all catalog-backed, see `dialect.ts`).
+  directive-extra:
+    match: '(?i)(?<![A-Za-z0-9_.])(ELSEIF|IRP|IRPC|SFR|SBIT|INPAGE|INBLOCK|BITADDRESSABLE|UNIT|OVERLAYABLE)(?![A-Za-z0-9_.])'
+    name: keyword.control.directive.a51
+
+  # Generated from the real assembler's own classic mnemonic list
+  # (`mcs51_isa::opcode::Mnemonic`, via `mnemonics_51()`).
   instruction:
-    match: '(?i)(?<![A-Za-z0-9_.])(ACALL|ADDC|ADD|AJMP|ANL|CALL|CJNE|CLR|CPL|DA|DEC|DIV|DJNZ|INC|JBC|JB|JC|JMP|JNB|JNC|JNZ|JZ|LCALL|LJMP|MOVC|MOVX|MOV|MUL|NOP|ORL|POP|PUSH|RETI|RET|RLC|RL|RRC|RR|SETB|SJMP|SUBB|SWAP|XCHD|XCH|XRL)(?![A-Za-z0-9_.])'
+    match: '(?i)(?<![A-Za-z0-9_.])(__MNEMONICS__)(?![A-Za-z0-9_.])'
+    name: keyword.other.instruction.a51
+
+  # `CALL` is a real Keil A51 pseudo-instruction (auto-picks ACALL/LCALL)
+  # this project's assembler doesn't implement - highlighting-only, same
+  # reasoning as `directive-extra`.
+  instruction-extra:
+    match: '(?i)(?<![A-Za-z0-9_.])(CALL)(?![A-Za-z0-9_.])'
     name: keyword.other.instruction.a51
 
   jump-target:
@@ -194,7 +217,7 @@ repository:
         match: '\b[0-9]+[Dd]?\b'
 
   operator-word:
-    match: '(?i)(?<![A-Za-z0-9_.])(HIGH|LOW|MOD|SHL|SHR|AND|OR|XOR|NOT|EQ|NE|LT|LE|GT|GE)(?![A-Za-z0-9_])'
+    match: '(?i)(?<![A-Za-z0-9_.])(HIGH|LOW|MOD|SHL|SHR|AND|OR|XOR|NOT|EQ|NE|LTE|LT|LE|GTE|GT|GE)(?![A-Za-z0-9_])'
     name: keyword.operator.word.a51
 
   operator-immediate:

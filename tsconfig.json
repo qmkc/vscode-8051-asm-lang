@@ -1,17 +1,16 @@
 {
   "compilerOptions": {
-    "module": "Node16",
+    // The extension is bundled by esbuild; tsc only typechecks.
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
     "target": "ES2022",
-    "outDir": "out",
     "lib": ["ES2022"],
     "types": ["node", "mocha"],
-    "sourceMap": true,
-    "rootDir": "src",
+    "noEmit": true,
     "resolveJsonModule": true,
-    "strict": true /* enable all strict type-checking options */
-    /* Additional Checks */
-    // "noImplicitReturns": true, /* Report error when not all code paths in function return a value. */
-    // "noFallthroughCasesInSwitch": true, /* Report errors for fallthrough cases in switch statement. */
-    // "noUnusedParameters": true,  /* Report errors on unused parameters. */
-  }
+    // core's declarations name DOM types (BufferSource, WebAssembly).
+    "skipLibCheck": true,
+    "strict": true
+  },
+  "include": ["src/**/*"]
 }

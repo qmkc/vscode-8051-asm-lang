@@ -1,20 +1,12 @@
-// Compiles src/language/locales/data/*.yaml (the hand-edited sources of
-// truth for all locale/translation strings) into
-// src/language/locales/generated/*.json, which locales/index.ts imports.
-// Run via `pnpm run build:locales`.
+// Compiles src/language/locales/data/*.yaml (the hand-edited hover and
+// completion prose) into src/language/locales/generated/*.json, which
+// locales/index.ts imports.
 const fs = require('fs');
 const path = require('path');
 const yaml = require('js-yaml');
 
 const srcDir = path.join(__dirname, '..', 'src', 'language', 'locales', 'data');
-const outDir = path.join(
-  __dirname,
-  '..',
-  'src',
-  'language',
-  'locales',
-  'generated',
-);
+const outDir = path.join(__dirname, '..', 'src', 'language', 'locales', 'generated');
 
 fs.mkdirSync(outDir, { recursive: true });
 

@@ -1,0 +1,67 @@
+{
+  "Program skeleton": {
+    "prefix": "org",
+    "body": [
+      "\tORG\t0000H",
+      "\tLJMP\t${1:MAIN}",
+      "",
+      "\tORG\t0030H",
+      "${1:MAIN}:",
+      "\t$0",
+      "\tSJMP\t$1",
+      "",
+      "\tEND",
+    ],
+    "description": "Minimal reset-vector + main-loop program skeleton.",
+  },
+
+  "Interrupt service routine": {
+    "prefix": "isr",
+    "body": [
+      "${1:NAME}:",
+      "\tPUSH\tACC",
+      "\tPUSH\tPSW",
+      "\t$0",
+      "\tPOP\tPSW",
+      "\tPOP\tACC",
+      "\tRETI",
+    ],
+    "description": "ISR skeleton saving/restoring ACC and PSW, ending in RETI.",
+  },
+
+  "Subroutine": {
+    "prefix": "sub",
+    "body": ["${1:NAME}:", "\t$0", "\tRET"],
+    "description": "Subroutine skeleton ending in RET.",
+  },
+
+  "MACRO definition": {
+    "prefix": "macro",
+    "body": ["${1:NAME}\tMACRO\t${2:ARG}", "\t$0", "\tENDM"],
+    "description": "MACRO/ENDM block.",
+  },
+
+  "EQU constant": {
+    "prefix": "equ",
+    "body": "${1:NAME}\tEQU\t${2:value}",
+    "description": "Colon-less EQU constant definition.",
+  },
+
+  "Area III register-register comparison": {
+    "prefix": "cmp",
+    "body": "CMP\t${1:WR0},${2:WR2}\n\tJSL\t${3:LABEL}",
+    "description": "CMP followed by a signed/unsigned conditional jump (JSL/JSGE/JSLE/JSG for signed, JG/JLE for unsigned, JE/JNE for equality).",
+  },
+
+  "Extended call/return": {
+    "prefix": "ecall",
+    "body": ["${1:NAME}:", "\t$0", "\tERET"],
+    "description": "Subroutine reachable via ECALL from anywhere in the 24-bit address space, ending in ERET.",
+  },
+
+  "Zero/sign-extend into a 16-bit register": {
+    "prefix": "movz",
+    "body": "${1|MOVZ,MOVS|}\t${2:WR0},${3:R0}",
+    "description": "MOVZ (zero-extend) or MOVS (sign-extend) an 8-bit Rm into a 16-bit WRj.",
+  },
+}

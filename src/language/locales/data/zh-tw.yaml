@@ -1,23 +1,23 @@
 notes:
-  atRi: R0/R1 間接定址 00H–7FH 存取一般內部 RAM；指向 80H–FFH 時，在有 256 bytes RAM 的型號（如 8052）上存取的是上半部 RAM，而非 SFR（SFR 只能用直接定址存取）。
-  bitRange: 可位元定址的範圍僅限 20H–2FH（位元定址區）以及位址為 8 的倍數的可位元定址 SFR（例如 PSW、IE、P0–P3）。
-  acallAjmpPage: ACALL/AJMP 只能跳到與下一條指令同一個 2KB 頁面內；跨頁需改用 LCALL/LJMP。
-  relRange: 相對跳轉的位移範圍為 −128~+127（以下一條指令位址為基準），超出範圍組譯會報錯。
-  reti: RETI 與 RET 的差別：RETI 會額外恢復中斷優先權邏輯，讓同優先權的中斷能再次被響應；一般子程式請用 RET。
-  da: DA A 只在 ADD/ADDC 之後、且運算元為 BCD 碼時才有意義，不能接在 SUBB 之後使用。
-  mul: 乘積超過 255（即高位元組 B 非 0）時設定 OV。
-  div: 除數（B）為 0 時設定 OV，此時 A、B 的結果無意義。
+  atRi: R0/R1 間接定址涵蓋一般內部 RAM 的 00H-7FH。在擁有 256 位元組 RAM 的機型上(例如 8052),80H-FFH 是 RAM 的上半部,而不是 SFR(SFR 只能透過直接定址存取)。
+  bitRange: 可位元定址的空間僅限於 20H-2FH(可位元定址的 RAM 區段)加上可位元定址的 SFR(位址為 8 的倍數者,例如 PSW、IE、P0-P3)。
+  acallAjmpPage: ACALL/AJMP 只能跳到與下一指令同一個 2KB 分頁內的位址;要跨分頁請使用 LCALL/LJMP。
+  relRange: 相對跳躍的位移範圍是 -128..+127,以下一指令的位址為基準計算;超出範圍的目標會在組譯時產生錯誤。
+  reti: 'RETI 與 RET 不同:它還會還原中斷優先權邏輯,讓同一優先權等級的另一個中斷可以再次被服務。一般子程式請用 RET。'
+  da: DA A 只有在緊接 ADD/ADDC 且運算元為 BCD 時才有意義——絕不要用在 SUBB 之後。
+  mul: 當乘積超過 255(也就是高位元組 B 不為 0)時,OV 會被設定。
+  div: 當除數(B)為 0 時,OV 會被設定,此時 A 和 B 裡的結果沒有意義。
 describeOperand:
   A: 累加器 A
   B: 暫存器 B
   C: 進位旗標 C
-  AB: A、B 暫存器對
+  AB: A/B 暫存器組
   DPTR: DPTR
   '@DPTR': DPTR 所指向的外部資料記憶體
-  '@A+DPTR': A + DPTR 所指向的程式記憶體
-  '@A+PC': A + PC 所指向的程式記憶體
+  '@A+DPTR': 位於 A + DPTR 的程式記憶體
+  '@A+PC': 位於 A + PC 的程式記憶體
   Rn: 工作暫存器 {0}
-  '@Ri': '{0} 所指向的內部 RAM（間接定址）'
+  '@Ri': '{0} 所指向的內部 RAM(間接定址)'
   bit: 位元 {0}
   notbit: 位元 {0} 的反相值
   data: 立即值 {0}
@@ -28,211 +28,293 @@ ui:
   headingWithLabel: '{0} — 位於 {1}'
   headingNoLabel: '{0}'
   opcodeTableHeader: |-
-    | 機器碼 | 長度 | 週期 | 旗標 |
+    | 運算碼 | 長度 | 週期 | 旗標 |
     |---|---|---|---|
   operandTableHeader: |-
-    | 運算元 | 機器碼 | 長度 | 週期 |
+    | 運算元 | 運算碼 | 長度 | 週期 |
     |---|---|---|---|
-  flagsLabel: 旗標：{0}
-  noMatchIntro: _找不到與 `{1}` 對應的定址模式，以下是 {0} 支援的所有形式：_
+  flagsLabel: '旗標:{0}'
+  noMatchIntro: '_沒有任何定址模式符合 `{1}`。以下是 {0} 支援的所有格式:_'
   noneOperand: (無)
-  byteUnitOne: '{0} byte'
-  byteUnitMany: '{0} bytes'
-  callPseudoInstruction: CALL：A51 的虛擬指令，組譯器會依目標位址與目前位置的距離，自動選擇 `ACALL`（同頁內）或 `LCALL`（任意位址），沒有固定的 opcode/長度/週期。
+  byteUnitOne: '{0} 個位元組'
+  byteUnitMany: '{0} 個位元組'
   symbolKindLabel:
     label: 標籤
     equ: EQU 常數
     set: SET 常數
     bit: 位元
-    data: 記憶體位置
+    data: 資料/儲存位置
     macro: 巨集
   definedAtLine: 定義於第 {0} 行。
 instructions:
   ADD:
-    description: ADD：把運算元加到累加器 A，結果存回 A。
+    description: 'ADD:將運算元加到累加器 A,結果存回 A。'
     flags: Cy, OV, AC
-    explain: 把 {1} 加到累加器 A，結果存回 A。
+    explain: 將 {1} 加到累加器 A,結果存回 A。
   ADDC:
-    description: ADDC：把運算元與目前的進位旗標 C 一起加到累加器 A，常用於多位元組加法的高位元組。
+    description: 'ADDC:將運算元與目前的進位旗標 C 加到累加器 A——通常用於多位元組加法的高位元組。'
     flags: Cy, OV, AC
-    explain: 把 {1} 與進位旗標 C 一起加到累加器 A（A ← A + {1} + Cy）。
+    explain: 將 {1} 與進位旗標 C 加到累加器 A(A ← A + {1} + Cy)。
   SUBB:
-    description: SUBB：用累加器 A 減去運算元與目前的進位旗標 C，常用於多位元組減法。
+    description: 'SUBB:從累加器 A 減去運算元與目前的進位旗標 C——通常用於多位元組減法。'
     flags: Cy, OV, AC
-    explain: A ← A − {1} − Cy（帶借位減法）。
+    explain: A ← A - 運算元 - Cy(含借位的減法)。
   INC:
-    description: INC：運算元的值加一，不影響任何旗標（INC A 也不影響 OV/Cy）。
-    flags: 無（INC DPTR 亦不影響旗標）
-    explain: '{0} 的值加一。'
+    description: 'INC:將運算元加 1。不影響任何旗標(即使是 INC A)。'
+    flags: 無(INC DPTR 也不影響旗標)
+    explain: 將 {0} 加 1。
   DEC:
-    description: DEC：運算元的值減一，不影響任何旗標。
+    description: 'DEC:將運算元減 1。不影響任何旗標。'
     flags: 無
-    explain: '{0} 的值減一。'
+    explain: 將 {0} 減 1。
   MUL:
-    description: MUL AB：把 A 與 B 相乘，16 位元結果的高位元組存回 B、低位元組存回 A。
-    flags: Cy=0, OV（乘積大於 255 時設定）
-    explain: A × B，16 位元結果：高位元組存回 B，低位元組存回 A；Cy 固定清為 0，乘積超過 255 時設定 OV。
+    description: 'MUL AB:將 A 乘以 B。16 位元結果的高位元組存回 B,低位元組存回 A。'
+    flags: Cy=0, OV(乘積超過 255 時設定)
+    explain: 'A × B,16 位元結果:高位元組存回 B,低位元組存回 A。Cy 永遠清除;若乘積超過 255 則設定 OV。'
   DIV:
-    description: DIV AB：A 除以 B，商存回 A、餘數存回 B。
-    flags: Cy=0, OV（除數為 0 時設定）
-    explain: A ÷ B：商存回 A，餘數存回 B；Cy 固定清為 0，若 B 為 0 則設定 OV（結果無意義）。
+    description: 'DIV AB:將 A 除以 B。商存回 A,餘數存回 B。'
+    flags: Cy=0, OV(除以 0 時設定)
+    explain: 'A ÷ B:商存回 A,餘數存回 B。Cy 永遠清除;若 B 為 0 則設定 OV(此時 A、B 的結果沒有意義)。'
   DA:
-    description: DA A：將累加器 A 中的二進位加法結果調整為正確的壓縮 BCD，必須緊接在 ADD/ADDC 之後使用。
-    flags: Cy（可能被設定，不會被清除）
-    explain: 依 AC/Cy 與 A 的低 4 位元/高 4 位元是否超過 9，對 A 做 BCD 調整（加 06H 與/或 60H）。
+    description: 'DA A:將 A 中二進位加法的結果調整為正確的壓縮 BCD。必須緊接在 ADD/ADDC 之後使用。'
+    flags: Cy(可能被設定,但絕不會被清除)
+    explain: 根據 AC/Cy 以及 A 的低/高半位元組是否超過 9,調整 A 為 BCD(加上 06H 及/或 60H)。
   ANL:
-    description: ANL：邏輯 AND，可以是 A 與運算元、direct 與 A/立即值，或進位旗標 C 與某個位元。
-    flags: ANL C,bit 形式會改變 Cy；其餘形式不影響旗標
+    description: 'ANL:邏輯 AND——可以是 A 與運算元、direct 與 A/立即值,或是進位旗標 C 與某個位元。'
+    flags: C,bit 形式會改變 Cy;其他形式不影響任何旗標
     explain:
       default: '{0} ← {0} AND {1}。'
       whenFirstType:
-        C: 把 {1} 的值 AND 進一步存回進位旗標 C。
+        C: 'C ← C AND {1}。'
   ORL:
-    description: ORL：邏輯 OR，可以是 A 與運算元、direct 與 A/立即值，或進位旗標 C 與某個位元。
-    flags: ORL C,bit 形式會改變 Cy；其餘形式不影響旗標
+    description: 'ORL:邏輯 OR——可以是 A 與運算元、direct 與 A/立即值,或是進位旗標 C 與某個位元。'
+    flags: C,bit 形式會改變 Cy;其他形式不影響任何旗標
     explain:
       default: '{0} ← {0} OR {1}。'
       whenFirstType:
-        C: 把 {1} 的值 OR 進一步存回進位旗標 C。
+        C: 'C ← C OR {1}。'
   XRL:
-    description: XRL：邏輯 XOR，運算元可以是 A/Rn、A/direct、A/@Ri、A/立即值、direct/A 或 direct/立即值。
+    description: 'XRL:在 A/Rn、A/direct、A/@Ri、A/立即值、direct/A 或 direct/立即值之間進行邏輯 XOR。'
     flags: 無
     explain: '{0} ← {0} XOR {1}。'
   CLR:
-    description: CLR：把累加器 A、進位旗標 C 或某個可定址位元清為 0。
-    flags: CLR C 會清除 Cy；CLR bit 不影響 PSW 旗標
-    explain: 把 {0} 清為 0。
+    description: 'CLR:將累加器 A、進位旗標 C,或某個可定址位元清除為 0。'
+    flags: CLR C 會清除 Cy;CLR bit 不影響 PSW 旗標
+    explain: 將 {0} 清除為 0。
   CPL:
-    description: CPL：把累加器 A、進位旗標 C 或某個可定址位元逐位元反相。
-    flags: CPL C 會改變 Cy；CPL bit 不影響 PSW 旗標
-    explain: 把 {0} 逐位元反相。
+    description: 'CPL:將累加器 A、進位旗標 C,或某個可定址位元逐位元取反。'
+    flags: CPL C 會反轉 Cy;CPL bit 不影響 PSW 旗標
+    explain: 將 {0} 逐位元取反。
   SETB:
-    description: SETB：把進位旗標 C 或某個可定址位元設為 1。
-    flags: SETB C 會設定 Cy；SETB bit 不影響 PSW 旗標
-    explain: 把 {0} 設為 1。
+    description: 'SETB:將進位旗標 C 或某個可定址位元設定為 1。'
+    flags: SETB C 會設定 Cy;SETB bit 不影響 PSW 旗標
+    explain: 將 {0} 設定為 1。
   RL:
-    description: RL A：把累加器 A 向左旋轉一個位元（bit7 → bit0），不經過進位旗標。
+    description: 'RL A:將累加器 A 向左旋轉 1 位元(bit7 → bit0),不經過進位旗標。'
     flags: 無
-    explain: A 的每個位元向左移一位，原本的 bit7 直接進到 bit0（不經過 Cy）。
+    explain: A 的每個位元都向左移 1 位;原本的 bit7 直接進入 bit0(不涉及 Cy)。
   RLC:
-    description: RLC A：把累加器 A 連同進位旗標 C 一起向左旋轉一個位元（A.bit7 → Cy → A.bit0）。
+    description: 'RLC A:將累加器 A 連同進位旗標 C 一起向左旋轉 1 位元(A.bit7 → Cy → A.bit0)。'
     flags: Cy
-    explain: A 與 Cy 一起向左旋轉：原本的 bit7 進到 Cy，原本的 Cy 進到 bit0。
+    explain: 'A 和 Cy 一起向左旋轉:原本的 bit7 進入 Cy,原本的 Cy 進入 bit0。'
   RR:
-    description: RR A：把累加器 A 向右旋轉一個位元（bit0 → bit7），不經過進位旗標。
+    description: 'RR A:將累加器 A 向右旋轉 1 位元(bit0 → bit7),不經過進位旗標。'
     flags: 無
-    explain: A 的每個位元向右移一位，原本的 bit0 直接進到 bit7（不經過 Cy）。
+    explain: A 的每個位元都向右移 1 位;原本的 bit0 直接進入 bit7(不涉及 Cy)。
   RRC:
-    description: RRC A：把累加器 A 連同進位旗標 C 一起向右旋轉一個位元（A.bit0 → Cy → A.bit7）。
+    description: 'RRC A:將累加器 A 連同進位旗標 C 一起向右旋轉 1 位元(A.bit0 → Cy → A.bit7)。'
     flags: Cy
-    explain: A 與 Cy 一起向右旋轉：原本的 bit0 進到 Cy，原本的 Cy 進到 bit7。
+    explain: 'A 和 Cy 一起向右旋轉:原本的 bit0 進入 Cy,原本的 Cy 進入 bit7。'
   SWAP:
-    description: SWAP A：交換累加器 A 的高 4 位元與低 4 位元（半位元組交換）。
+    description: 'SWAP A:交換累加器 A 的高、低半位元組(各 4 個位元)。'
     flags: 無
-    explain: 把 A 的高 4 位元與低 4 位元互換。
+    explain: 交換 A 的高半位元組與低半位元組。
   MOV:
-    description: MOV：在暫存器、記憶體位址、立即值之間複製資料，不影響旗標（MOV C,bit 除外，會改變 Cy）。
-    flags: 無（MOV C,bit 會改變 Cy）
+    description: 'MOV:在暫存器、記憶體位址與立即值之間複製資料。不影響任何旗標,除了 MOV C,bit 會改變 Cy。'
+    flags: 無(MOV C,bit 會改變 Cy)
     explain:
-      default: 把 {1} 的值複製到 {0}。
+      default: 將 {1} 的值複製到 {0}。
       whenFirstType:
-        C: 把 {1} 的值複製到進位旗標 C。
+        C: 將 {1} 的值複製到進位旗標 C。
   MOVC:
-    description: MOVC：從程式記憶體（Code 空間）查表讀取一個位元組到累加器 A，常用於常數表/查表。
+    description: 'MOVC:從程式記憶體(Code 空間)讀取一個位元組到累加器 A——讀取常數/查表的標準方式。'
     flags: 無
-    explain: 查表：從 {1} 讀出一個位元組，存回累加器 A。
+    explain: '查表:從 {1} 讀取一個位元組到累加器 A。'
   MOVX:
-    description: MOVX：讀寫外部資料記憶體（XDATA），定址方式為 @Ri（8 位元位址，常搭配 P2 當高位元組）或 @DPTR（16 位元位址）。
+    description: 'MOVX:讀寫外部資料記憶體(XDATA),定址方式為 @Ri(8 位元位址,常與 P2 搭配作為高位元組)或 @DPTR(16 位元位址)。'
     flags: 無
     explain:
-      default: 把累加器 A 的值寫入 {0}。
+      default: 將累加器 A 的值寫入 {0}。
       whenFirstType:
         A: 從 {1} 讀取一個位元組到累加器 A。
   PUSH:
-    description: PUSH：先把堆疊指標 SP 加一，再把運算元的值寫入 SP 所指向的位址。
+    description: 'PUSH:先將堆疊指標 SP 加 1,再把運算元的值寫到 SP 現在指向的位址。'
     flags: 無
-    explain: SP 先加一，再把 {0} 的值寫入堆疊（SP 所指向的內部 RAM）。
+    explain: 先將 SP 加 1,再把 {0} 的值寫入堆疊(SP 現在指向的內部 RAM 位置)。
   POP:
-    description: POP：先讀出 SP 所指向的值寫入運算元，再把堆疊指標 SP 減一。
+    description: 'POP:先讀取 SP 所指向的值到運算元,再將 SP 減 1。'
     flags: 無
-    explain: 從堆疊讀出一個位元組寫入 {0}，再把 SP 減一。
+    explain: 從堆疊讀取一個位元組到 {0},然後將 SP 減 1。
   XCH:
-    description: XCH：交換累加器 A 與運算元的內容。
+    description: 'XCH:交換累加器 A 與運算元的內容。'
     flags: 無
     explain: 交換 {0} 與 {1} 的內容。
   XCHD:
-    description: XCHD A,@Ri：只交換 A 與 @Ri 所指向位元組的低 4 位元（高 4 位元不變）。
+    description: 'XCHD A,@Ri:只交換 A 的低半位元組與 @Ri 所指位元組的低半位元組(高半位元組不受影響)。'
     flags: 無
-    explain: 只交換 A 與 {1} 的低 4 位元，高 4 位元不變。
+    explain: 只交換 A 的低半位元組與 {1} 的低半位元組;高半位元組不受影響。
   ACALL:
-    description: ACALL addr11：絕對呼叫子程式，只能跳到與下一條指令同一個 2KB 頁面內；返回位址（PC）會被壓入堆疊。
+    description: 'ACALL addr11:絕對呼叫,只能到達與下一指令同一個 2KB 分頁內的位址;返回位址(PC)會被推入堆疊。'
     flags: 無
-    explain: 把目前 PC（下一條指令位址）壓入堆疊，然後呼叫同一個 2KB 頁面內的 {0}。
+    explain: 先將目前的 PC(下一指令的位址)推入堆疊,再呼叫同一 2KB 分頁內的 {0}。
   LCALL:
-    description: LCALL addr16：長呼叫子程式，可跳到 64KB 程式空間內任何位址；返回位址（PC）會被壓入堆疊。
+    description: 'LCALL addr16:長呼叫,可到達 64KB 程式空間中的任何位址;返回位址(PC)會被推入堆疊。'
     flags: 無
-    explain: 把目前 PC（下一條指令位址）壓入堆疊，然後呼叫 {0}。
+    explain: 先將目前的 PC(下一指令的位址)推入堆疊,再呼叫 {0}。
   RET:
-    description: RET：從子程式返回，把堆疊頂端的兩個位元組彈出並存回 PC。
+    description: 'RET:從子程式返回,從堆疊頂端彈出兩個位元組回到 PC。'
     flags: 無
-    explain: 從堆疊彈出返回位址（2 bytes）存回 PC，繼續執行呼叫端之後的指令。
+    explain: 從堆疊彈出返回位址(2 個位元組)回到 PC,在呼叫處之後繼續執行。
   RETI:
-    description: RETI：從中斷服務常式（ISR）返回，除了彈出返回位址，還會恢復中斷優先權邏輯，允許同優先權的中斷再次被響應。
+    description: 'RETI:從中斷服務程式(ISR)返回。除了彈出返回位址外,也會還原中斷優先權邏輯,讓同一優先權的中斷可以再次被服務。'
     flags: 無
-    explain: 從堆疊彈出返回位址存回 PC，並清除「正在處理中斷」狀態，允許同優先權的中斷再次觸發。
+    explain: 從堆疊彈出返回位址回到 PC,並清除「中斷進行中」狀態,讓同一優先權的中斷可以再次觸發。
   AJMP:
-    description: AJMP addr11：絕對跳轉，只能跳到與下一條指令同一個 2KB 頁面內。
+    description: 'AJMP addr11:絕對跳躍,只能到達與下一指令同一個 2KB 分頁內的位址。'
     flags: 無
-    explain: 跳到同一個 2KB 頁面內的 {0}。
+    explain: 跳到同一 2KB 分頁內的 {0}。
   LJMP:
-    description: LJMP addr16：長跳轉，可跳到 64KB 程式空間內任何位址。
+    description: 'LJMP addr16:長跳躍,可到達 64KB 程式空間中的任何位址。'
     flags: 無
     explain: 跳到 {0}。
   SJMP:
-    description: SJMP rel：相對跳轉，位移範圍 −128~+127（以下一條指令位址為基準）。
+    description: 'SJMP rel:相對跳躍,位移範圍是 -128..+127,以下一指令為基準。'
     flags: 無
-    explain: 相對跳轉到 {0}（位移需落在 −128~+127 範圍內）。
+    explain: 相對跳到 {0}(位移必須落在 -128..+127 範圍內)。
   JMP:
-    description: JMP @A+DPTR：以 A 當位移、DPTR 當基底的間接跳轉，常用來實作跳轉表。
+    description: 'JMP @A+DPTR:以 A 為偏移量、DPTR 為基底的間接跳躍——實作跳躍表(jump table)的標準方式。'
     flags: 無
-    explain: 跳到 A + DPTR 所指向的位址（常見於 switch/跳轉表實作）。
+    explain: 跳到 A + DPTR 所指的位址(常見於 switch/跳躍表的實作)。
   JZ:
-    description: JZ rel：若累加器 A 為 0 則相對跳轉。
+    description: 'JZ rel:若累加器 A 為 0 則相對跳躍。'
     flags: 無
-    explain: 若 A 等於 0，跳到 {0}。
+    explain: 若 A 等於 0,跳到 {0}。
   JNZ:
-    description: JNZ rel：若累加器 A 不為 0 則相對跳轉。
+    description: 'JNZ rel:若累加器 A 不為 0 則相對跳躍。'
     flags: 無
-    explain: 若 A 不等於 0，跳到 {0}。
+    explain: 若 A 不等於 0,跳到 {0}。
   JC:
-    description: JC rel：若進位旗標 C 為 1 則相對跳轉。
+    description: 'JC rel:若進位旗標 C 為 1 則相對跳躍。'
     flags: 無
-    explain: 若 Cy = 1，跳到 {0}。
+    explain: 若 Cy = 1,跳到 {0}。
   JNC:
-    description: JNC rel：若進位旗標 C 為 0 則相對跳轉。
+    description: 'JNC rel:若進位旗標 C 為 0 則相對跳躍。'
     flags: 無
-    explain: 若 Cy = 0，跳到 {0}。
+    explain: 若 Cy = 0,跳到 {0}。
   JB:
-    description: JB bit,rel：若指定的可定址位元為 1 則相對跳轉。
+    description: 'JB bit,rel:若指定的可定址位元為 1 則相對跳躍。'
     flags: 無
-    explain: 若 {0} = 1，跳到 {1}。
+    explain: 若 {0} = 1,跳到 {1}。
   JNB:
-    description: JNB bit,rel：若指定的可定址位元為 0 則相對跳轉。
+    description: 'JNB bit,rel:若指定的可定址位元為 0 則相對跳躍。'
     flags: 無
-    explain: 若 {0} = 0，跳到 {1}。
+    explain: 若 {0} = 0,跳到 {1}。
   JBC:
-    description: JBC bit,rel：若指定的可定址位元為 1 則跳轉，並在跳轉前把該位元清為 0。
+    description: 'JBC bit,rel:若指定的可定址位元為 1 則跳躍,並在跳躍前清除該位元。'
     flags: 無
-    explain: 若 {0} = 1，先清除該位元再跳到 {1}。
+    explain: 若 {0} = 1,先清除該位元,再跳到 {1}。
   CJNE:
-    description: CJNE：比較兩個運算元，不相等則相對跳轉；同時依比較結果設定進位旗標 C（第一運算元 < 第二運算元時 Cy=1）。
+    description: 'CJNE:比較兩個運算元,若不相等則跳躍,並根據比較結果設定進位旗標 C(若第一個運算元小於第二個則 Cy=1)。'
     flags: Cy
-    explain: 比較 {0} 與 {1}，不相等則跳到 {2}；若 {0} < {1} 則設定 Cy。
+    explain: 比較 {0} 與 {1};若不相等,跳到 {2}。若 {0} < {1} 則設定 Cy。
   DJNZ:
-    description: DJNZ：運算元先減一，結果不為 0 則相對跳轉，常用來實作迴圈計數。
+    description: 'DJNZ:先將運算元減 1,若結果不為 0 則相對跳躍——標準的迴圈計數器寫法。'
     flags: 無
-    explain: '{0} 先減一，若結果不為 0 則跳到 {1}。'
+    explain: 先將 {0} 減 1;若結果不為 0,跳到 {1}。
   NOP:
-    description: NOP：不做任何事，只消耗一個機器週期，常用於精確延時或對齊。
+    description: 'NOP:除了消耗一個機器週期以外不做任何事——適用於精確計時或對齊。'
     flags: 無
-    explain: 不執行任何動作，僅消耗 1 個機器週期。
+    explain: 不執行任何操作;僅消耗 1 個機器週期。
+
+  # ---- MCS-251/A251 Area III (description-only hover; see en.yaml's own
+  # comment for sourcing - unchanged here, only the prose is translated). ----
+  EJMP:
+    description: 'EJMP addr24 / EJMP @DRk:跳到完整的 24 位元位址,位址可直接給定,或從 DRk 暫存器對讀取——是不受限於目前 64KB 程式庫(bank)的 LJMP 的 MCS-251 對應版本。'
+    flags: 無
+    explain: 跳到完整的 24 位元位址 {0}。
+  ECALL:
+    description: 'ECALL addr24 / ECALL @DRk:擴充呼叫——先將目前的 24 位元 PC 推入堆疊,再跳到完整的 24 位元位址,位址可直接給定,或從 DRk 暫存器對讀取(EJMP 的呼叫版本)。'
+    flags: 無
+    explain: 先將目前的 24 位元 PC 推入堆疊,再呼叫完整的 24 位元位址 {0}。
+  ERET:
+    description: 'ERET:從透過 ECALL 發起的呼叫返回,從堆疊彈出 3 個位元組(24 位元)的返回位址回到 PC。'
+    flags: 無
+    explain: 從堆疊彈出 24 位元返回位址回到 PC。
+  TRAP:
+    description: 'TRAP:給除錯工具用的軟體中斷。把返回位址推入堆疊,然後跳到位於 007BH 的 TRAP 向量。'
+    flags: 無
+    explain: 把返回位址推入堆疊,然後跳到 TRAP 向量(007BH)。
+  SUB:
+    description: 'SUB:將來源暫存器從目的暫存器(Rm/WRj/DRk)中減去,結果存回目的暫存器——classic SUBB 在 Area III 的通用暫存器版本。'
+    flags: Cy, OV, AC
+    explain: '{0} ← {0} - {1}。'
+  CMP:
+    description: 'CMP:比較目的暫存器與來源暫存器(如同執行 SUB),並據此設定 Cy/OV/AC 旗標,但不寫回結果。'
+    flags: Cy, OV, AC
+    explain: 比較 {0} 與 {1}(如同執行 SUB);結果會被捨棄。
+  MOVZ:
+    description: 'MOVZ WRj,Rm:將 8 位元的 Rm 暫存器零擴充(zero-extend)到 16 位元的 WRj 暫存器。'
+    flags: 無
+    explain: 將 {1} 零擴充到 16 位元暫存器 {0}。
+  MOVH:
+    description: 'MOVH DRk,#data16:將 16 位元常數載入 DRk 暫存器的高位字，低位字保持不變。'
+    flags: 無
+    explain: 將 {1} 載入 {0} 的高位字。
+  MOVS:
+    description: 'MOVS WRj,Rm:將 8 位元的 Rm 暫存器符號擴充(sign-extend)到 16 位元的 WRj 暫存器。'
+    flags: 無
+    explain: 將 {1} 符號擴充到 16 位元暫存器 {0}。
+  SRA:
+    description: 'SRA:算術右移 1 位元——保留符號位(複製到空出的高位元),被移出的位元進入進位旗標 Cy。'
+    flags: Cy
+    explain: 將 {0} 右移 1 位元,複製符號位;被移出的位元進入 Cy。
+  SRL:
+    description: 'SRL:邏輯右移 1 位元——空出的高位元補 0,被移出的位元進入進位旗標 Cy。'
+    flags: Cy
+    explain: 將 {0} 右移 1 位元,高位元補 0;被移出的位元進入 Cy。
+  SLL:
+    description: 'SLL:左移 1 位元——空出的低位元補 0,被移出的位元(原本的高位元)進入進位旗標 Cy。'
+    flags: Cy
+    explain: 將 {0} 左移 1 位元,低位元補 0;原本的高位元進入 Cy。
+  JE:
+    description: 'JE rel:相等則跳躍——若零旗標 Z 被設定(上一次 CMP/SUB 等運算結果為 0)則分支。'
+    flags: 無
+    explain: 若 Z = 1,跳到 {0}。
+  JNE:
+    description: 'JNE rel:不相等則跳躍——若零旗標 Z 為清除狀態則分支。'
+    flags: 無
+    explain: 若 Z = 0,跳到 {0}。
+  JG:
+    description: 'JG rel:大於則跳躍(無符號比較)——若 Z 清除且 Cy 清除則分支。'
+    flags: 無
+    explain: 若 Z = 0 且 Cy = 0,跳到 {0}。
+  JLE:
+    description: 'JLE rel:小於或等於則跳躍(無符號比較)——若 Z 被設定或 Cy 被設定則分支。'
+    flags: 無
+    explain: 若 Z = 1 或 Cy = 1,跳到 {0}。
+  JSL:
+    description: 'JSL rel:小於則跳躍(有符號比較)——若負號旗標 N 與溢位旗標 OV 不同則分支。'
+    flags: 無
+    explain: 若 N ≠ OV,跳到 {0}。
+  JSGE:
+    description: 'JSGE rel:大於或等於則跳躍(有符號比較)——若 N 等於 OV 則分支。'
+    flags: 無
+    explain: 若 N = OV,跳到 {0}。
+  JSLE:
+    description: 'JSLE rel:小於或等於則跳躍(有符號比較)——若 Z 被設定或 N 與 OV 不同則分支。'
+    flags: 無
+    explain: 若 Z = 1 或 N ≠ OV,跳到 {0}。
+  JSG:
+    description: 'JSG rel:大於則跳躍(有符號比較)——若 Z 清除且 N 等於 OV 則分支。'
+    flags: 無
+    explain: 若 Z = 0 且 N = OV,跳到 {0}。

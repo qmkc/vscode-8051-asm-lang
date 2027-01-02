@@ -2,7 +2,7 @@
         ORG     0H
 
 START:
-        MOVE    A,#10                   ; typo: 'MOVE' is not a valid 8051 instruction
+        MOVE    A,#10                   ; typo: 'MOVE' is not a valid instruction
         ADD     A                       ; ADD expects 2 operands, only 1 given
         SJMP    START
 

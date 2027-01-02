@@ -1,0 +1,16 @@
+# Build output and generated files.
+dist/
+out/
+node_modules/
+pnpm-lock.yaml
+pnpm-workspace.yaml
+syntaxes/*.json
+src/language/locales/generated/
+.vscode-test/
+# Assembly sources have their own formatter.
+*.a51
+*.a251
+*.asm
+*.inc
+# Markdown tables are laid out by hand.
+*.md

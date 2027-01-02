@@ -1,17 +1,16 @@
 import * as vscode from 'vscode';
+import { isIdentifier, type Runtime } from '@mcs-runtime/core';
 
-import { indexDocument } from '../language/symbolIndex';
-import { WORD_RE, findOccurrences } from './referenceProvider';
+import { analyzeDocument, wordRangeAt } from './document';
+import { occurrenceRanges } from './referenceProvider';
 
-const VALID_NAME_RE = /^[A-Za-z_?][A-Za-z0-9_?]*$/;
+/** Renames a symbol throughout one file. A `LOCAL` macro label is
+ * refused: the rename is textual, and another macro may reuse the name. */
+export class SymbolRenameProvider implements vscode.RenameProvider {
+  constructor(private readonly rt: Runtime) {}
 
-export class A51RenameProvider implements vscode.RenameProvider {
-  prepareRename(
-    document: vscode.TextDocument,
-    position: vscode.Position,
-  ): vscode.Range {
-    const { wordRange } = this.resolveSymbol(document, position);
-    return wordRange;
+  prepareRename(document: vscode.TextDocument, position: vscode.Position): vscode.Range {
+    return this.resolveSymbol(document, position).wordRange;
   }
 
   provideRenameEdits(
@@ -19,34 +18,39 @@ export class A51RenameProvider implements vscode.RenameProvider {
     position: vscode.Position,
     newName: string,
   ): vscode.WorkspaceEdit {
-    if (!VALID_NAME_RE.test(newName)) {
-      throw new Error(
-        vscode.l10n.t("'{0}' is not a valid A51 symbol name.", newName),
-      );
+    if (!isIdentifier(newName)) {
+      throw new Error(vscode.l10n.t("'{0}' is not a valid symbol name.", newName));
     }
     const { word } = this.resolveSymbol(document, position);
-
     const edit = new vscode.WorkspaceEdit();
-    for (const range of findOccurrences(document, word)) {
+    for (const range of occurrenceRanges(document, word)) {
       edit.replace(document.uri, range, newName);
     }
     return edit;
   }
 
-  /** The word at `position` and its range, or throws if it isn't a symbol defined in this file. */
   private resolveSymbol(
     document: vscode.TextDocument,
     position: vscode.Position,
   ): { word: string; wordRange: vscode.Range } {
-    const wordRange = document.getWordRangeAtPosition(position, WORD_RE);
+    const wordRange = wordRangeAt(document, position);
     if (!wordRange) {
       throw new Error(vscode.l10n.t('Nothing to rename here.'));
     }
-    const word = document.getText(wordRange).toUpperCase();
-    if (!indexDocument(document).has(word)) {
+    const word = document.getText(wordRange);
+    const defs = analyzeDocument(this.rt, document).symbols.get(word.toUpperCase());
+    if (!defs) {
       throw new Error(
         vscode.l10n.t(
           'Only a label, constant (EQU/SET/BIT/.../SEGMENT), or macro defined in this file can be renamed.',
+        ),
+      );
+    }
+    if (defs.some((def) => def.macroScope)) {
+      throw new Error(
+        vscode.l10n.t(
+          "'{0}' is a LOCAL name scoped to one macro - renaming it here could also rewrite an unrelated same-named LOCAL inside a different macro.",
+          word,
         ),
       );
     }

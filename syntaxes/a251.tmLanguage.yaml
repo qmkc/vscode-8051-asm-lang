@@ -1,0 +1,58 @@
+$schema: https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json
+name: MCS-251 Assembly (A251)
+scopeName: source.a251
+
+# Wholesale-includes `source.a51` (comments/strings/labels/directives/
+# classic registers/numbers/operators/identifier - everything a classic
+# A51 grammar already recognizes, since every classic mnemonic/directive
+# is also legal, unchanged, in A251) and layers the Area III-specific
+# patterns on top. Those three live-here patterns are listed BEFORE the
+# `source.a51` include (TextMate picks the first pattern that matches at
+# a given position among same-start ties, so they must come first to win
+# over a51's own `identifier`/`register` catch-alls for e.g. `WR4`/`R12`/
+# `EJMP`).
+patterns:
+  - include: '#register-251'
+  - include: '#jump-target-251'
+  - include: '#instruction-251'
+  - include: '#directive-251'
+  - include: source.a51
+
+repository:
+  # `WRj` (even 0-30), `DRk` (0,4,...,28,56,60 - not every multiple of 4,
+  # see `mcs251_isa::registers`'s doc comment), `Rm` 8-15 (0-7 stay
+  # classic `Rn`, ambiguous by design - see `mcs251-asm`'s own module doc
+  # comment on how dialect choice is made per-instruction), and their
+  # `@`/`@...+-disp`/`(H)` indirect/high-word forms. Exact register-number
+  # legality (`WR1` is odd, `DR2` isn't a multiple of 4) is the real
+  # assembler's job, not the grammar's - this just recognizes the shape.
+  register-251:
+    match: '(?i)(?<![A-Za-z0-9_.@])(@?(WR\d{1,2}|DR\d{1,2})([+-]\w+)?(\(H\))?|R(8|9|1[0-5]))(?![A-Za-z0-9_])'
+    name: variable.language.register.a251
+
+  # The Area III-exclusive mnemonics whose one operand is always a label
+  # (`EJMP`/`ECALL`'s direct-address form, plus every conditional jump -
+  # see `mcs251-asm::CONDITIONAL_JUMPS`). When the operand isn't a plain
+  # identifier (e.g. `EJMP @DR0`), this simply doesn't match and
+  # `instruction-251` + `register-251` highlight the pieces separately.
+  jump-target-251:
+    match: '(?i)(?<![A-Za-z0-9_.])(EJMP|ECALL|JE|JNE|JG|JLE|JSL|JSGE|JSLE|JSG)(?![A-Za-z0-9_.])(\s+)([A-Za-z_?][A-Za-z0-9_?]*)(?![A-Za-z0-9_.?])'
+    captures:
+      '1':
+        name: keyword.other.instruction.a251
+      '3':
+        name: entity.name.function.label.a251
+
+  # Generated from the real assembler's own Area III-exclusive mnemonic
+  # list (the a251 catalog's mnemonics minus the a51 ones - see
+  # scripts/build-grammar.js).
+  instruction-251:
+    match: '(?i)(?<![A-Za-z0-9_.])(__MNEMONICS_251_EXTRA__)(?![A-Za-z0-9_.])'
+    name: keyword.other.instruction.a251
+
+  # The dialect's own definition directives (`EDATA`, `EBIT`) and the
+  # class and type words that may stand before an operand (`WORD 30H`),
+  # generated from the assembler's lists.
+  directive-251:
+    match: '(?i)(?<![A-Za-z0-9_.])(__WORDS_251_EXTRA__)(?![A-Za-z0-9_.])'
+    name: keyword.control.directive.a251

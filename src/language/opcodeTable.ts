@@ -1,8 +1,15 @@
 /**
- * Complete MCS-51 (8051) opcode reference, grouped by mnemonic. Purely
- * factual/language-neutral data (opcode/bytes/cycles per addressing mode) -
- * the human-readable prose (description/flags text/explanations) lives in
- * src/language/locales/*.ts so the two can be translated independently.
+ * Complete classic MCS-51 (8051) opcode reference, grouped by mnemonic.
+ * Purely factual/language-neutral data (opcode/bytes/cycles per addressing
+ * mode) - the human-readable prose (description/flags text/explanations)
+ * lives in `src/language/locales/*` so the two can be translated
+ * independently.
+ *
+ * Classic-only: there is no MCS-251/Area III equivalent of this table yet
+ * (its opcode map differs entirely and isn't captured anywhere as
+ * introspectable data - only `mcs251-isa`'s own Rust decode tables know
+ * it) - `a251` hover for an Area-III-exclusive mnemonic falls back to
+ * description-only text (see `hoverProvider.ts`), no byte/cycle table.
  *
  * Opcodes/bytes/cycles are for the classic 12-clock-per-machine-cycle 8051
  * core (the universal reference figures reproduced in every MCS-51
@@ -41,12 +48,7 @@ export interface OpcodeEntry {
   encodings: Encoding[];
 }
 
-function enc(
-  operands: OperandType[],
-  opcode: string,
-  bytes: number,
-  cycles: number,
-): Encoding {
+function enc(operands: OperandType[], opcode: string, bytes: number, cycles: number): Encoding {
   return { operands, opcode, bytes, cycles };
 }
 
@@ -142,19 +144,11 @@ export const OPCODE_TABLE: OpcodeEntry[] = [
   },
   {
     mnemonic: 'CLR',
-    encodings: [
-      enc(['A'], 'E4H', 1, 1),
-      enc(['C'], 'C3H', 1, 1),
-      enc(['bit'], 'C2H', 2, 1),
-    ],
+    encodings: [enc(['A'], 'E4H', 1, 1), enc(['C'], 'C3H', 1, 1), enc(['bit'], 'C2H', 2, 1)],
   },
   {
     mnemonic: 'CPL',
-    encodings: [
-      enc(['A'], 'F4H', 1, 1),
-      enc(['C'], 'B3H', 1, 1),
-      enc(['bit'], 'B2H', 2, 1),
-    ],
+    encodings: [enc(['A'], 'F4H', 1, 1), enc(['C'], 'B3H', 1, 1), enc(['bit'], 'B2H', 2, 1)],
   },
   {
     mnemonic: 'SETB',
@@ -192,10 +186,7 @@ export const OPCODE_TABLE: OpcodeEntry[] = [
   },
   {
     mnemonic: 'MOVC',
-    encodings: [
-      enc(['A', '@A+DPTR'], '93H', 1, 2),
-      enc(['A', '@A+PC'], '83H', 1, 2),
-    ],
+    encodings: [enc(['A', '@A+DPTR'], '93H', 1, 2), enc(['A', '@A+PC'], '83H', 1, 2)],
   },
   {
     mnemonic: 'MOVX',
@@ -251,10 +242,7 @@ export const OPCODE_TABLE: OpcodeEntry[] = [
   },
   {
     mnemonic: 'DJNZ',
-    encodings: [
-      enc(['Rn', 'rel'], 'D8H-DFH', 2, 2),
-      enc(['direct', 'rel'], 'D5H', 3, 2),
-    ],
+    encodings: [enc(['Rn', 'rel'], 'D8H-DFH', 2, 2), enc(['direct', 'rel'], 'D5H', 3, 2)],
   },
 
   // ---- Misc ----

@@ -66,12 +66,7 @@
 
   "Delay loop": {
     "prefix": "delay",
-    "body": [
-      "${1:DELAY}:",
-      "\tMOV\t${2:R7},#${3:0FFH}",
-      "${4:D1}:\tDJNZ\t$2,$4",
-      "\tRET",
-    ],
+    "body": ["${1:DELAY}:", "\tMOV\t${2:R7},#${3:0FFH}", "${4:D1}:\tDJNZ\t$2,$4", "\tRET"],
     "description": "Busy-wait delay subroutine using DJNZ.",
   },
 

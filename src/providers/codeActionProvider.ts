@@ -1,70 +1,54 @@
 import * as vscode from 'vscode';
 
+import { stripComment, suggestSimilar, type Runtime } from '@mcs-runtime/core';
+
+import { dialectOfLanguage } from '../dialect';
 import { DIAGNOSTIC_RULES, RULE_SLUGS, SeverityOverride } from './diagnostics';
-import { DIRECTIVES, INSTRUCTIONS } from '../language/instructionSet';
-import { splitCodeAndComment } from '../language/parsing';
+import { analyzeDocument, toRange } from './document';
 
-const RULE_CODES: ReadonlySet<string> = new Set(
-  Object.values(DIAGNOSTIC_RULES),
-);
+const RULE_CODES: ReadonlySet<string> = new Set(Object.values(DIAGNOSTIC_RULES));
 
-export const DISABLE_RULE_COMMAND = 'a51.disableDiagnosticRule';
+export const DISABLE_RULE_COMMAND = 'mcsAsm.disableDiagnosticRule';
 
-/** Appends an `a51-disable-line <code>` directive to `lineText`'s trailing comment, adding a `;` first if the line has no comment yet. */
+/** Appends a `mcsasm-disable-line <code>` directive to `lineText`'s trailing comment, adding a `;` first if the line has no comment yet. */
 function appendDisableLineDirective(lineText: string, code: string): string {
-  const { comment } = splitCodeAndComment(lineText);
-  if (comment.length === 0) {
-    return `${lineText.replace(/\s+$/, '')} ; a51-disable-line ${code}`;
+  if (stripComment(lineText).length === lineText.length) {
+    return `${lineText.replace(/\s+$/, '')} ; mcsasm-disable-line ${code}`;
   }
-  return `${lineText} a51-disable-line ${code}`;
-}
-
-const KNOWN_WORDS: readonly string[] = [
-  ...INSTRUCTIONS.map((i) => i.mnemonic),
-  ...DIRECTIVES,
-];
-const MAX_SUGGESTIONS = 3;
-const MAX_EDIT_DISTANCE = 2;
-
-/** Standard Levenshtein edit distance (insert/delete/substitute, unit cost). */
-function editDistance(a: string, b: string): number {
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const curr = new Array<number>(b.length + 1);
-    curr[0] = i;
-    for (let j = 1; j <= b.length; j++) {
-      curr[j] =
-        a[i - 1] === b[j - 1]
-          ? prev[j - 1]
-          : 1 + Math.min(prev[j], curr[j - 1], prev[j - 1]);
-    }
-    prev = curr;
-  }
-  return prev[b.length];
-}
-
-/** Known instructions/directives within edit distance `MAX_EDIT_DISTANCE` of `token`, closest first. */
-function suggestionsFor(token: string): string[] {
-  const upper = token.toUpperCase();
-  return KNOWN_WORDS.map((word) => ({
-    word,
-    distance: editDistance(upper, word),
-  }))
-    .filter(({ distance }) => distance > 0 && distance <= MAX_EDIT_DISTANCE)
-    .sort((a, b) => a.distance - b.distance)
-    .slice(0, MAX_SUGGESTIONS)
-    .map(({ word }) => word);
+  return `${lineText} mcsasm-disable-line ${code}`;
 }
 
 /** Keeps an all-lowercase token's replacement lowercase too; anything else gets the canonical upper-case spelling. */
 function matchCase(original: string, replacement: string): string {
-  return original === original.toLowerCase()
-    ? replacement.toLowerCase()
-    : replacement;
+  return original === original.toLowerCase() ? replacement.toLowerCase() : replacement;
 }
 
-export class A51CodeActionProvider implements vscode.CodeActionProvider {
+/** The line's mnemonic and the known words close to it, unless the
+ * mnemonic is valid (the error is about something else on the line) or
+ * calls a macro defined in the document. */
+function unknownMnemonicSuggestions(
+  rt: Runtime,
+  document: vscode.TextDocument,
+  line: number,
+): { range: vscode.Range; suggestions: string[] } | undefined {
+  const analysis = analyzeDocument(rt, document);
+  const at = analysis.mnemonicAt(line);
+  if (!at) {
+    return undefined;
+  }
+  const { mnemonics, directives } = rt.catalog(dialectOfLanguage(document.languageId));
+  const known = [...mnemonics, ...directives];
+  const upper = at.token.toUpperCase();
+  if (known.includes(upper) || analysis.symbols.get(upper)?.some((d) => d.kind === 'macro')) {
+    return undefined;
+  }
+  return { range: toRange(at), suggestions: suggestSimilar(at.token, known) };
+}
+
+export class CatalogCodeActionProvider implements vscode.CodeActionProvider {
   static readonly providedCodeActionKinds = [vscode.CodeActionKind.QuickFix];
+
+  constructor(private readonly rt: Runtime) {}
 
   provideCodeActions(
     document: vscode.TextDocument,
@@ -79,25 +63,20 @@ export class A51CodeActionProvider implements vscode.CodeActionProvider {
         continue;
       }
 
-      if (code === DIAGNOSTIC_RULES.UnknownInstruction) {
-        actions.push(...this.suggestionActions(document, diagnostic));
+      if (code === DIAGNOSTIC_RULES.Assembler) {
+        const found = unknownMnemonicSuggestions(this.rt, document, diagnostic.range.start.line);
+        if (found) {
+          actions.push(
+            ...this.suggestionActions(document, diagnostic, found.range, found.suggestions),
+          );
+        }
       }
 
       actions.push(this.skipLineAction(document, diagnostic, code));
-      actions.push(
-        this.disableRuleAction(
-          diagnostic,
-          code,
-          vscode.ConfigurationTarget.Global,
-        ),
-      );
+      actions.push(this.disableRuleAction(diagnostic, code, vscode.ConfigurationTarget.Global));
       if (vscode.workspace.workspaceFolders?.length) {
         actions.push(
-          this.disableRuleAction(
-            diagnostic,
-            code,
-            vscode.ConfigurationTarget.Workspace,
-          ),
+          this.disableRuleAction(diagnostic, code, vscode.ConfigurationTarget.Workspace),
         );
       }
     }
@@ -108,9 +87,11 @@ export class A51CodeActionProvider implements vscode.CodeActionProvider {
   private suggestionActions(
     document: vscode.TextDocument,
     diagnostic: vscode.Diagnostic,
+    tokenRange: vscode.Range,
+    suggestions: string[],
   ): vscode.CodeAction[] {
-    const token = document.getText(diagnostic.range);
-    return suggestionsFor(token).map((suggestion, i) => {
+    const token = document.getText(tokenRange);
+    return suggestions.map((suggestion, i) => {
       const replacement = matchCase(token, suggestion);
       const action = new vscode.CodeAction(
         vscode.l10n.t("Change to '{0}'", replacement),
@@ -119,7 +100,7 @@ export class A51CodeActionProvider implements vscode.CodeActionProvider {
       action.diagnostics = [diagnostic];
       action.isPreferred = i === 0;
       const edit = new vscode.WorkspaceEdit();
-      edit.replace(document.uri, diagnostic.range, replacement);
+      edit.replace(document.uri, tokenRange, replacement);
       action.edit = edit;
       return action;
     });
@@ -150,16 +131,11 @@ export class A51CodeActionProvider implements vscode.CodeActionProvider {
   private disableRuleAction(
     diagnostic: vscode.Diagnostic,
     code: string,
-    target:
-      | vscode.ConfigurationTarget.Global
-      | vscode.ConfigurationTarget.Workspace,
+    target: vscode.ConfigurationTarget.Global | vscode.ConfigurationTarget.Workspace,
   ): vscode.CodeAction {
     const title =
       target === vscode.ConfigurationTarget.Workspace
-        ? vscode.l10n.t(
-            'Disable this rule for this workspace ({0})',
-            this.label(code),
-          )
+        ? vscode.l10n.t('Disable this rule for this workspace ({0})', this.label(code))
         : vscode.l10n.t('Disable this rule ({0})', this.label(code));
     const action = new vscode.CodeAction(title, vscode.CodeActionKind.QuickFix);
     action.diagnostics = [diagnostic];
@@ -185,15 +161,13 @@ export function mergeSeverityOverride(
   return current[code] === value ? current : { ...current, [code]: value };
 }
 
-/** Sets `code` to `off` in `a51.diagnostics.severity` at `target`, merging with whatever is already set there (not clobbering the other scope's value). */
+/** Sets `code` to `off` in `mcsAsm.diagnostics.severity` at `target`, merging with whatever is already set there (not clobbering the other scope's value). */
 export async function disableDiagnosticRule(
   code: string,
   target: vscode.ConfigurationTarget,
 ): Promise<void> {
-  const cfg = vscode.workspace.getConfiguration('a51');
-  const inspected = cfg.inspect<Record<string, SeverityOverride>>(
-    'diagnostics.severity',
-  );
+  const cfg = vscode.workspace.getConfiguration('mcsAsm');
+  const inspected = cfg.inspect<Record<string, SeverityOverride>>('diagnostics.severity');
   const current =
     (target === vscode.ConfigurationTarget.Workspace
       ? inspected?.workspaceValue

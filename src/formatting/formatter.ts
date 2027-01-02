@@ -1,100 +1,79 @@
 import * as vscode from 'vscode';
+import type { FormatOptions, Runtime } from '@mcs-runtime/core';
 
-import {
-  FormatOptions,
-  findEndLineIndex,
-  formatLines,
-  formatText,
-  splitWithTrailingNewline,
-} from './formatCore';
+import { dialectOfLanguage } from '../dialect';
+import { findEndLineIndex } from '../language/parsing';
 
-function readOptions(doc: vscode.TextDocument): FormatOptions {
-  const cfg = vscode.workspace.getConfiguration('a51', doc.uri);
-  return {
-    mnemonicColumn: cfg.get<number>('format.mnemonicColumn', 8),
-    operandColumn: cfg.get<number>('format.operandColumn', 16),
-    commentColumn: cfg.get<number>('format.commentColumn', 40),
-    indentStyle: cfg.get('format.indentStyle', 'spaces'),
-    tabSize: cfg.get<number>('format.tabSize', 8),
-    longLabelStyle: cfg.get('format.longLabelStyle', 'newline'),
-    caseStyle: cfg.get('format.caseStyle', 'preserve'),
-    commaSpacing: cfg.get('format.commaSpacing', 'preserve'),
-    semicolonSpacing: cfg.get('format.semicolonSpacing', 'preserve'),
-    indentMacroBody: cfg.get<boolean>('format.indentMacroBody', false),
-    maxBlankLines: cfg.get<number>('format.maxBlankLines', 1),
-  };
+const OPTION_KEYS = [
+  'mnemonicColumn',
+  'operandColumn',
+  'commentColumn',
+  'indentStyle',
+  'tabSize',
+  'longLabelStyle',
+  'caseStyle',
+  'commaSpacing',
+  'semicolonSpacing',
+  'indentMacroBody',
+  'maxBlankLines',
+] as const satisfies readonly (keyof FormatOptions)[];
+
+/** The `mcsAsm.format.*` settings. Defaults come from package.json and
+ * the formatter itself; out-of-range numbers are clamped there. */
+function readOptions(document: vscode.TextDocument): FormatOptions {
+  const config = vscode.workspace.getConfiguration('mcsAsm.format', document.uri);
+  return Object.fromEntries(OPTION_KEYS.map((key) => [key, config.get(key)]));
 }
 
-function eolString(doc: vscode.TextDocument): string {
-  return doc.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
+function eolOf(document: vscode.TextDocument): string {
+  return document.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
 }
 
-export class A51FormattingProvider
-  implements vscode.DocumentFormattingEditProvider
+export class FormattingProvider
+  implements vscode.DocumentFormattingEditProvider, vscode.DocumentRangeFormattingEditProvider
 {
-  provideDocumentFormattingEdits(
-    document: vscode.TextDocument,
-  ): vscode.TextEdit[] {
-    const options = readOptions(document);
-    const eol = eolString(document);
-    const original = document.getText();
-    const formatted = formatText(original, eol, options);
+  constructor(private readonly rt: Runtime) {}
 
+  provideDocumentFormattingEdits(document: vscode.TextDocument): vscode.TextEdit[] {
+    const original = document.getText();
+    const formatted = this.rt.format(original, {
+      ...readOptions(document),
+      dialect: dialectOfLanguage(document.languageId),
+      eol: eolOf(document),
+    });
     if (formatted === original) {
       return [];
     }
-
-    const fullRange = new vscode.Range(
-      document.positionAt(0),
-      document.positionAt(original.length),
-    );
-    return [vscode.TextEdit.replace(fullRange, formatted)];
+    const whole = new vscode.Range(document.positionAt(0), document.positionAt(original.length));
+    return [vscode.TextEdit.replace(whole, formatted)];
   }
-}
 
-export class A51RangeFormattingProvider
-  implements vscode.DocumentRangeFormattingEditProvider
-{
   provideDocumentRangeFormattingEdits(
     document: vscode.TextDocument,
     range: vscode.Range,
   ): vscode.TextEdit[] {
-    const options = readOptions(document);
-    const eol = eolString(document);
-    const fullText = document.getText();
-    const { lines: allLines } = splitWithTrailingNewline(fullText, eol);
-
-    const endIdx = findEndLineIndex(allLines);
-    const startLine = range.start.line;
-    let endLine =
-      range.end.character === 0 && range.end.line > range.start.line
-        ? range.end.line - 1
-        : range.end.line;
-
-    if (endIdx !== -1 && startLine > endIdx) {
-      return []; // selection lies entirely after the file's END directive.
+    const lines = Array.from({ length: document.lineCount }, (_, i) => document.lineAt(i).text);
+    const end = findEndLineIndex(lines);
+    const first = range.start.line;
+    // A selection ending at column 0 does not include that line.
+    let last =
+      range.end.character === 0 && range.end.line > first ? range.end.line - 1 : range.end.line;
+    if (end !== -1) {
+      if (first > end) {
+        return []; // Entirely after END: not code.
+      }
+      last = Math.min(last, end);
     }
-    if (endIdx !== -1) {
-      endLine = Math.min(endLine, endIdx);
-    }
-    endLine = Math.min(endLine, document.lineCount - 1);
 
-    const selStart = new vscode.Position(startLine, 0);
-    const selEnd = document.lineAt(endLine).rangeIncludingLineBreak.end;
-    const selectedText = document.getText(new vscode.Range(selStart, selEnd));
-
-    const { lines: selectedLines, hasTrailingNewline } =
-      splitWithTrailingNewline(selectedText, eol);
-    const formattedLines = formatLines(selectedLines, options);
-    const formatted =
-      formattedLines.join(eol) + (hasTrailingNewline ? eol : '');
-
-    if (formatted === selectedText) {
+    const selected = lines.slice(first, last + 1);
+    const formatted = this.rt.formatLines(selected, {
+      ...readOptions(document),
+      dialect: dialectOfLanguage(document.languageId),
+    });
+    if (formatted.length === selected.length && formatted.every((l, i) => l === selected[i])) {
       return [];
     }
-
-    return [
-      vscode.TextEdit.replace(new vscode.Range(selStart, selEnd), formatted),
-    ];
+    const target = new vscode.Range(first, 0, last, lines[last].length);
+    return [vscode.TextEdit.replace(target, formatted.join(eolOf(document)))];
   }
 }

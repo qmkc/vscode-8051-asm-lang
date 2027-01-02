@@ -1,25 +1,25 @@
 notes:
-  atRi: R0/R1 间接寻址 00H–7FH 访问一般内部 RAM；指向 80H–FFH 时，在有 256 字节 RAM 的型号（如 8052）上访问的是上半部分 RAM，而非 SFR（SFR 只能用直接寻址访问）。
-  bitRange: 可位寻址的范围仅限 20H–2FH（位寻址区）以及地址为 8 的倍数的可位寻址 SFR（例如 PSW、IE、P0–P3）。
-  acallAjmpPage: ACALL/AJMP 只能跳到与下一条指令同一个 2KB 页面内；跨页需改用 LCALL/LJMP。
-  relRange: 相对跳转的偏移范围为 −128~+127（以下一条指令地址为基准），超出范围汇编会报错。
-  reti: RETI 与 RET 的区别：RETI 会额外恢复中断优先级逻辑，让同优先级的中断能再次被响应；一般子程序请用 RET。
-  da: DA A 只在 ADD/ADDC 之后、且操作数为 BCD 码时才有意义，不能接在 SUBB 之后使用。
-  mul: 乘积超过 255（即高字节 B 非 0）时设定 OV。
-  div: 除数（B）为 0 时设定 OV，此时 A、B 的结果无意义。
+  atRi: R0/R1 间接寻址覆盖普通内部 RAM 的 00H-7FH。在拥有 256 字节 RAM 的型号上(例如 8052),80H-FFH 是 RAM 的上半部分,而不是 SFR(SFR 只能通过直接寻址访问)。
+  bitRange: 可位寻址的空间仅限于 20H-2FH(可位寻址的 RAM 区段)加上可位寻址的 SFR(地址为 8 的倍数者,例如 PSW、IE、P0-P3)。
+  acallAjmpPage: ACALL/AJMP 只能跳转到与下一条指令同一个 2KB 页内的地址;跨页请使用 LCALL/LJMP。
+  relRange: 相对跳转的偏移范围是 -128..+127,以下一条指令的地址为基准计算;超出范围的目标会在汇编时产生错误。
+  reti: 'RETI 与 RET 不同:它还会恢复中断优先级逻辑,使同一优先级的另一个中断可以再次被响应。普通子程序请用 RET。'
+  da: DA A 只有在紧跟 ADD/ADDC 且操作数为 BCD 时才有意义——绝不要用在 SUBB 之后。
+  mul: 当乘积超过 255(即高字节 B 不为 0)时,会设置 OV。
+  div: 当除数(B)为 0 时,会设置 OV,此时 A 和 B 中的结果没有意义。
 describeOperand:
   A: 累加器 A
   B: 寄存器 B
   C: 进位标志 C
-  AB: A、B 寄存器对
+  AB: A/B 寄存器对
   DPTR: DPTR
   '@DPTR': DPTR 指向的外部数据存储器
-  '@A+DPTR': A + DPTR 指向的程序存储器
-  '@A+PC': A + PC 指向的程序存储器
+  '@A+DPTR': 位于 A + DPTR 的程序存储器
+  '@A+PC': 位于 A + PC 的程序存储器
   Rn: 工作寄存器 {0}
-  '@Ri': '{0} 指向的内部 RAM（间接寻址）'
+  '@Ri': '{0} 指向的内部 RAM(间接寻址)'
   bit: 位 {0}
-  notbit: 位 {0} 的取反值
+  notbit: 位 {0} 的反相值
   data: 立即数 {0}
   data16: 16 位立即数 {0}
   direct: '{0}'
@@ -28,211 +28,293 @@ ui:
   headingWithLabel: '{0} — 位于 {1}'
   headingNoLabel: '{0}'
   opcodeTableHeader: |-
-    | 机器码 | 长度 | 周期 | 标志 |
+    | 操作码 | 长度 | 周期 | 标志 |
     |---|---|---|---|
   operandTableHeader: |-
-    | 操作数 | 机器码 | 长度 | 周期 |
+    | 操作数 | 操作码 | 长度 | 周期 |
     |---|---|---|---|
-  flagsLabel: 标志：{0}
-  noMatchIntro: _找不到与 `{1}` 对应的寻址方式，以下是 {0} 支持的所有形式：_
+  flagsLabel: '标志:{0}'
+  noMatchIntro: '_没有任何寻址模式匹配 `{1}`。以下是 {0} 支持的所有格式:_'
   noneOperand: (无)
-  byteUnitOne: '{0} byte'
-  byteUnitMany: '{0} bytes'
-  callPseudoInstruction: CALL：A51 的伪指令，汇编器会依目标地址与当前位置的距离，自动选择 `ACALL`（同页内）或 `LCALL`（任意地址），没有固定的机器码/长度/周期。
+  byteUnitOne: '{0} 个字节'
+  byteUnitMany: '{0} 个字节'
   symbolKindLabel:
     label: 标签
     equ: EQU 常量
     set: SET 常量
     bit: 位
-    data: 存储位置
+    data: 数据/存储位置
     macro: 宏
   definedAtLine: 定义于第 {0} 行。
 instructions:
   ADD:
-    description: ADD：把操作数加到累加器 A，结果存回 A。
+    description: 'ADD:将操作数加到累加器 A,结果存回 A。'
     flags: Cy, OV, AC
-    explain: 把 {1} 加到累加器 A，结果存回 A。
+    explain: 将 {1} 加到累加器 A,结果存回 A。
   ADDC:
-    description: ADDC：把操作数与当前的进位标志 C 一起加到累加器 A，常用于多字节加法的高字节。
+    description: 'ADDC:将操作数与当前的进位标志 C 加到累加器 A——通常用于多字节加法的高字节。'
     flags: Cy, OV, AC
-    explain: 把 {1} 与进位标志 C 一起加到累加器 A（A ← A + {1} + Cy）。
+    explain: 将 {1} 与进位标志 C 加到累加器 A(A ← A + {1} + Cy)。
   SUBB:
-    description: SUBB：用累加器 A 减去操作数与当前的进位标志 C，常用于多字节减法。
+    description: 'SUBB:从累加器 A 中减去操作数与当前的进位标志 C——通常用于多字节减法。'
     flags: Cy, OV, AC
-    explain: A ← A − 操作数 − Cy（带借位减法）。
+    explain: A ← A - 操作数 - Cy(带借位的减法)。
   INC:
-    description: INC：操作数的值加一，不影响任何标志（INC A 也不影响 OV/Cy）。
-    flags: 无（INC DPTR 也不影响标志）
-    explain: '{0} 的值加一。'
+    description: 'INC:将操作数加 1。不影响任何标志(即使是 INC A)。'
+    flags: 无(INC DPTR 也不影响标志)
+    explain: 将 {0} 加 1。
   DEC:
-    description: DEC：操作数的值减一，不影响任何标志。
+    description: 'DEC:将操作数减 1。不影响任何标志。'
     flags: 无
-    explain: '{0} 的值减一。'
+    explain: 将 {0} 减 1。
   MUL:
-    description: MUL AB：把 A 与 B 相乘，16 位结果的高字节存回 B、低字节存回 A。
-    flags: Cy=0, OV（乘积大于 255 时设定）
-    explain: A × B，16 位结果：高字节存回 B，低字节存回 A；Cy 固定清为 0，乘积超过 255 时设定 OV。
+    description: 'MUL AB:将 A 乘以 B。16 位结果的高字节存回 B,低字节存回 A。'
+    flags: Cy=0, OV(乘积超过 255 时设置)
+    explain: 'A × B,16 位结果:高字节存回 B,低字节存回 A。Cy 始终清零;若乘积超过 255 则设置 OV。'
   DIV:
-    description: DIV AB：A 除以 B，商存回 A、余数存回 B。
-    flags: Cy=0, OV（除数为 0 时设定）
-    explain: A ÷ B：商存回 A，余数存回 B；Cy 固定清为 0，若 B 为 0 则设定 OV（结果无意义）。
+    description: 'DIV AB:将 A 除以 B。商存回 A,余数存回 B。'
+    flags: Cy=0, OV(除以 0 时设置)
+    explain: 'A ÷ B:商存回 A,余数存回 B。Cy 始终清零;若 B 为 0 则设置 OV(此时 A、B 的结果没有意义)。'
   DA:
-    description: DA A：将累加器 A 中的二进制加法结果调整为正确的压缩 BCD，必须紧接在 ADD/ADDC 之后使用。
-    flags: Cy（可能被设定，不会被清除）
-    explain: 依 AC/Cy 与 A 的低 4 位/高 4 位是否超过 9，对 A 做 BCD 调整（加 06H 与/或 60H）。
+    description: 'DA A:将 A 中二进制加法的结果调整为正确的压缩 BCD。必须紧跟在 ADD/ADDC 之后使用。'
+    flags: Cy(可能被设置,但绝不会被清除)
+    explain: 根据 AC/Cy 以及 A 的低/高半字节是否超过 9,将 A 调整为 BCD(加上 06H 及/或 60H)。
   ANL:
-    description: ANL：逻辑 AND，可以是 A 与操作数、direct 与 A/立即数，或进位标志 C 与某个位。
-    flags: ANL C,bit 形式会改变 Cy；其余形式不影响标志
+    description: 'ANL:逻辑 AND——可以是 A 与操作数、direct 与 A/立即数,或是进位标志 C 与某个位。'
+    flags: C,bit 形式会改变 Cy;其他形式不影响任何标志
     explain:
       default: '{0} ← {0} AND {1}。'
       whenFirstType:
-        C: 把 {1} 的值 AND 进一步存回进位标志 C。
+        C: 'C ← C AND {1}。'
   ORL:
-    description: ORL：逻辑 OR，可以是 A 与操作数、direct 与 A/立即数，或进位标志 C 与某个位。
-    flags: ORL C,bit 形式会改变 Cy；其余形式不影响标志
+    description: 'ORL:逻辑 OR——可以是 A 与操作数、direct 与 A/立即数,或是进位标志 C 与某个位。'
+    flags: C,bit 形式会改变 Cy;其他形式不影响任何标志
     explain:
       default: '{0} ← {0} OR {1}。'
       whenFirstType:
-        C: 把 {1} 的值 OR 进一步存回进位标志 C。
+        C: 'C ← C OR {1}。'
   XRL:
-    description: XRL：逻辑 XOR，操作数可以是 A/Rn、A/direct、A/@Ri、A/立即数、direct/A 或 direct/立即数。
+    description: 'XRL:在 A/Rn、A/direct、A/@Ri、A/立即数、direct/A 或 direct/立即数之间进行逻辑 XOR。'
     flags: 无
     explain: '{0} ← {0} XOR {1}。'
   CLR:
-    description: CLR：把累加器 A、进位标志 C 或某个可寻址位清为 0。
-    flags: CLR C 会清除 Cy；CLR bit 不影响 PSW 标志
-    explain: 把 {0} 清为 0。
+    description: 'CLR:将累加器 A、进位标志 C,或某个可寻址位清零。'
+    flags: CLR C 会清零 Cy;CLR bit 不影响 PSW 标志
+    explain: 将 {0} 清零。
   CPL:
-    description: CPL：把累加器 A、进位标志 C 或某个可寻址位逐位取反。
-    flags: CPL C 会改变 Cy；CPL bit 不影响 PSW 标志
-    explain: 把 {0} 逐位取反。
+    description: 'CPL:将累加器 A、进位标志 C,或某个可寻址位逐位取反。'
+    flags: CPL C 会取反 Cy;CPL bit 不影响 PSW 标志
+    explain: 将 {0} 逐位取反。
   SETB:
-    description: SETB：把进位标志 C 或某个可寻址位设为 1。
-    flags: SETB C 会设定 Cy；SETB bit 不影响 PSW 标志
-    explain: 把 {0} 设为 1。
+    description: 'SETB:将进位标志 C 或某个可寻址位设置为 1。'
+    flags: SETB C 会设置 Cy;SETB bit 不影响 PSW 标志
+    explain: 将 {0} 设置为 1。
   RL:
-    description: RL A：把累加器 A 向左循环移一位（bit7 → bit0），不经过进位标志。
+    description: 'RL A:将累加器 A 向左循环移位 1 位(bit7 → bit0),不经过进位标志。'
     flags: 无
-    explain: A 的每一位向左移一位，原来的 bit7 直接进到 bit0（不经过 Cy）。
+    explain: A 的每一位都向左移 1 位;原来的 bit7 直接进入 bit0(不涉及 Cy)。
   RLC:
-    description: RLC A：把累加器 A 连同进位标志 C 一起向左循环移一位（A.bit7 → Cy → A.bit0）。
+    description: 'RLC A:将累加器 A 与进位标志 C 一起向左循环移位 1 位(A.bit7 → Cy → A.bit0)。'
     flags: Cy
-    explain: A 与 Cy 一起向左循环移位：原来的 bit7 进到 Cy，原来的 Cy 进到 bit0。
+    explain: 'A 和 Cy 一起向左移位:原来的 bit7 进入 Cy,原来的 Cy 进入 bit0。'
   RR:
-    description: RR A：把累加器 A 向右循环移一位（bit0 → bit7），不经过进位标志。
+    description: 'RR A:将累加器 A 向右循环移位 1 位(bit0 → bit7),不经过进位标志。'
     flags: 无
-    explain: A 的每一位向右移一位，原来的 bit0 直接进到 bit7（不经过 Cy）。
+    explain: A 的每一位都向右移 1 位;原来的 bit0 直接进入 bit7(不涉及 Cy)。
   RRC:
-    description: RRC A：把累加器 A 连同进位标志 C 一起向右循环移一位（A.bit0 → Cy → A.bit7）。
+    description: 'RRC A:将累加器 A 与进位标志 C 一起向右循环移位 1 位(A.bit0 → Cy → A.bit7)。'
     flags: Cy
-    explain: A 与 Cy 一起向右循环移位：原来的 bit0 进到 Cy，原来的 Cy 进到 bit7。
+    explain: 'A 和 Cy 一起向右移位:原来的 bit0 进入 Cy,原来的 Cy 进入 bit7。'
   SWAP:
-    description: SWAP A：交换累加器 A 的高 4 位与低 4 位（半字节交换）。
+    description: 'SWAP A:交换累加器 A 的高、低半字节(各 4 位)。'
     flags: 无
-    explain: 把 A 的高 4 位与低 4 位互换。
+    explain: 交换 A 的高半字节与低半字节。
   MOV:
-    description: MOV：在寄存器、存储器地址、立即数之间复制数据，不影响标志（MOV C,bit 除外，会改变 Cy）。
-    flags: 无（MOV C,bit 会改变 Cy）
+    description: 'MOV:在寄存器、内存地址与立即数之间复制数据。不影响任何标志,除了 MOV C,bit 会改变 Cy。'
+    flags: 无(MOV C,bit 会改变 Cy)
     explain:
-      default: 把 {1} 的值复制到 {0}。
+      default: 将 {1} 的值复制到 {0}。
       whenFirstType:
-        C: 把 {1} 的值复制到进位标志 C。
+        C: 将 {1} 的值复制到进位标志 C。
   MOVC:
-    description: MOVC：从程序存储器（Code 空间）查表读取一个字节到累加器 A，常用于常量表/查表。
+    description: 'MOVC:从程序存储器(Code 空间)读取一个字节到累加器 A——读取常量/查表的标准方式。'
     flags: 无
-    explain: 查表：从 {1} 读出一个字节，存回累加器 A。
+    explain: '查表:从 {1} 读取一个字节到累加器 A。'
   MOVX:
-    description: MOVX：读写外部数据存储器（XDATA），寻址方式为 @Ri（8 位地址，常搭配 P2 作为高字节）或 @DPTR（16 位地址）。
+    description: 'MOVX:读写外部数据存储器(XDATA),寻址方式为 @Ri(8 位地址,常与 P2 搭配作为高字节)或 @DPTR(16 位地址)。'
     flags: 无
     explain:
-      default: 把累加器 A 的值写入 {0}。
+      default: 将累加器 A 的值写入 {0}。
       whenFirstType:
         A: 从 {1} 读取一个字节到累加器 A。
   PUSH:
-    description: PUSH：先把堆栈指针 SP 加一，再把操作数的值写入 SP 所指向的地址。
+    description: 'PUSH:先将栈指针 SP 加 1,再把操作数的值写到 SP 当前指向的地址。'
     flags: 无
-    explain: SP 先加一，再把 {0} 的值写入堆栈（SP 所指向的内部 RAM）。
+    explain: 先将 SP 加 1,再把 {0} 的值写入栈(SP 当前指向的内部 RAM 位置)。
   POP:
-    description: POP：先读出 SP 所指向的值写入操作数，再把堆栈指针 SP 减一。
+    description: 'POP:先读取 SP 所指向的值到操作数,再将 SP 减 1。'
     flags: 无
-    explain: 从堆栈读出一个字节写入 {0}，再把 SP 减一。
+    explain: 从栈中读取一个字节到 {0},然后将 SP 减 1。
   XCH:
-    description: XCH：交换累加器 A 与操作数的内容。
+    description: 'XCH:交换累加器 A 与操作数的内容。'
     flags: 无
     explain: 交换 {0} 与 {1} 的内容。
   XCHD:
-    description: XCHD A,@Ri：只交换 A 与 @Ri 所指向字节的低 4 位（高 4 位不变）。
+    description: 'XCHD A,@Ri:只交换 A 的低半字节与 @Ri 所指字节的低半字节(高半字节不受影响)。'
     flags: 无
-    explain: 只交换 A 与 {1} 的低 4 位，高 4 位不变。
+    explain: 只交换 A 的低半字节与 {1} 的低半字节;高半字节不受影响。
   ACALL:
-    description: ACALL addr11：绝对调用子程序，只能跳到与下一条指令同一个 2KB 页面内；返回地址（PC）会被压入堆栈。
+    description: 'ACALL addr11:绝对调用,只能到达与下一条指令同一个 2KB 页内的地址;返回地址(PC)会被压入栈。'
     flags: 无
-    explain: 把当前 PC（下一条指令地址）压入堆栈，然后调用同一个 2KB 页面内的 {0}。
+    explain: 先将当前的 PC(下一条指令的地址)压入栈,再调用同一 2KB 页内的 {0}。
   LCALL:
-    description: LCALL addr16：长调用子程序，可跳到 64KB 程序空间内任何地址；返回地址（PC）会被压入堆栈。
+    description: 'LCALL addr16:长调用,可到达 64KB 程序空间中的任意地址;返回地址(PC)会被压入栈。'
     flags: 无
-    explain: 把当前 PC（下一条指令地址）压入堆栈，然后调用 {0}。
+    explain: 先将当前的 PC(下一条指令的地址)压入栈,再调用 {0}。
   RET:
-    description: RET：从子程序返回，把堆栈顶端的两个字节弹出并存回 PC。
+    description: 'RET:从子程序返回,从栈顶弹出两个字节回到 PC。'
     flags: 无
-    explain: 从堆栈弹出返回地址（2 字节）存回 PC，继续执行调用点之后的指令。
+    explain: 从栈中弹出返回地址(2 个字节)回到 PC,在调用处之后继续执行。
   RETI:
-    description: RETI：从中断服务程序（ISR）返回，除了弹出返回地址，还会恢复中断优先级逻辑，允许同优先级的中断再次被响应。
+    description: 'RETI:从中断服务程序(ISR)返回。除了弹出返回地址外,也会恢复中断优先级逻辑,使同一优先级的中断可以再次被响应。'
     flags: 无
-    explain: 从堆栈弹出返回地址存回 PC，并清除“正在处理中断”状态，允许同优先级的中断再次触发。
+    explain: 从栈中弹出返回地址回到 PC,并清除"中断进行中"状态,使同一优先级的中断可以再次触发。
   AJMP:
-    description: AJMP addr11：绝对跳转，只能跳到与下一条指令同一个 2KB 页面内。
+    description: 'AJMP addr11:绝对跳转,只能到达与下一条指令同一个 2KB 页内的地址。'
     flags: 无
-    explain: 跳到同一个 2KB 页面内的 {0}。
+    explain: 跳转到同一 2KB 页内的 {0}。
   LJMP:
-    description: LJMP addr16：长跳转，可跳到 64KB 程序空间内任何地址。
+    description: 'LJMP addr16:长跳转,可到达 64KB 程序空间中的任意地址。'
     flags: 无
-    explain: 跳到 {0}。
+    explain: 跳转到 {0}。
   SJMP:
-    description: SJMP rel：相对跳转，偏移范围 −128~+127（以下一条指令地址为基准）。
+    description: 'SJMP rel:相对跳转,偏移范围是 -128..+127,以下一条指令为基准。'
     flags: 无
-    explain: 相对跳转到 {0}（偏移需落在 −128~+127 范围内）。
+    explain: 相对跳转到 {0}(偏移必须落在 -128..+127 范围内)。
   JMP:
-    description: JMP @A+DPTR：以 A 作偏移、DPTR 作基址的间接跳转，常用来实现跳转表。
+    description: 'JMP @A+DPTR:以 A 为偏移量、DPTR 为基址的间接跳转——实现跳转表(jump table)的标准方式。'
     flags: 无
-    explain: 跳到 A + DPTR 所指向的地址（常见于 switch/跳转表实现）。
+    explain: 跳转到 A + DPTR 所指的地址(常见于 switch/跳转表的实现)。
   JZ:
-    description: JZ rel：若累加器 A 为 0 则相对跳转。
+    description: 'JZ rel:若累加器 A 为 0 则相对跳转。'
     flags: 无
-    explain: 若 A 等于 0，跳到 {0}。
+    explain: 若 A 等于 0,跳转到 {0}。
   JNZ:
-    description: JNZ rel：若累加器 A 不为 0 则相对跳转。
+    description: 'JNZ rel:若累加器 A 不为 0 则相对跳转。'
     flags: 无
-    explain: 若 A 不等于 0，跳到 {0}。
+    explain: 若 A 不等于 0,跳转到 {0}。
   JC:
-    description: JC rel：若进位标志 C 为 1 则相对跳转。
+    description: 'JC rel:若进位标志 C 为 1 则相对跳转。'
     flags: 无
-    explain: 若 Cy = 1，跳到 {0}。
+    explain: 若 Cy = 1,跳转到 {0}。
   JNC:
-    description: JNC rel：若进位标志 C 为 0 则相对跳转。
+    description: 'JNC rel:若进位标志 C 为 0 则相对跳转。'
     flags: 无
-    explain: 若 Cy = 0，跳到 {0}。
+    explain: 若 Cy = 0,跳转到 {0}。
   JB:
-    description: JB bit,rel：若指定的可寻址位为 1 则相对跳转。
+    description: 'JB bit,rel:若指定的可寻址位为 1 则相对跳转。'
     flags: 无
-    explain: 若 {0} = 1，跳到 {1}。
+    explain: 若 {0} = 1,跳转到 {1}。
   JNB:
-    description: JNB bit,rel：若指定的可寻址位为 0 则相对跳转。
+    description: 'JNB bit,rel:若指定的可寻址位为 0 则相对跳转。'
     flags: 无
-    explain: 若 {0} = 0，跳到 {1}。
+    explain: 若 {0} = 0,跳转到 {1}。
   JBC:
-    description: JBC bit,rel：若指定的可寻址位为 1 则跳转，并在跳转前把该位清为 0。
+    description: 'JBC bit,rel:若指定的可寻址位为 1 则跳转,并在跳转前清除该位。'
     flags: 无
-    explain: 若 {0} = 1，先清除该位再跳到 {1}。
+    explain: 若 {0} = 1,先清除该位,再跳转到 {1}。
   CJNE:
-    description: CJNE：比较两个操作数，不相等则相对跳转；同时依比较结果设定进位标志 C（第一操作数 < 第二操作数时 Cy=1）。
+    description: 'CJNE:比较两个操作数,若不相等则跳转,并根据比较结果设置进位标志 C(若第一个操作数小于第二个则 Cy=1)。'
     flags: Cy
-    explain: 比较 {0} 与 {1}，不相等则跳到 {2}；若 {0} < {1} 则设定 Cy。
+    explain: 比较 {0} 与 {1};若不相等,跳转到 {2}。若 {0} < {1} 则设置 Cy。
   DJNZ:
-    description: DJNZ：操作数先减一，结果不为 0 则相对跳转，常用来实现循环计数。
+    description: 'DJNZ:先将操作数减 1,若结果不为 0 则相对跳转——标准的循环计数器写法。'
     flags: 无
-    explain: '{0} 先减一，若结果不为 0 则跳到 {1}。'
+    explain: 先将 {0} 减 1;若结果不为 0,跳转到 {1}。
   NOP:
-    description: NOP：不做任何事，只消耗一个机器周期，常用于精确延时或对齐。
+    description: 'NOP:除了消耗一个机器周期外不做任何事——适用于精确计时或对齐。'
     flags: 无
-    explain: 不执行任何动作，仅消耗 1 个机器周期。
+    explain: 不执行任何操作;仅消耗 1 个机器周期。
+
+  # ---- MCS-251/A251 Area III (description-only hover; see en.yaml's own
+  # comment for sourcing - unchanged here, only the prose is translated). ----
+  EJMP:
+    description: 'EJMP addr24 / EJMP @DRk:跳转到完整的 24 位地址,地址可直接给出,或从 DRk 寄存器对中读取——是不受限于当前 64KB 程序库(bank)的 LJMP 的 MCS-251 对应版本。'
+    flags: 无
+    explain: 跳转到完整的 24 位地址 {0}。
+  ECALL:
+    description: 'ECALL addr24 / ECALL @DRk:扩展调用——先将当前的 24 位 PC 压入栈,再跳转到完整的 24 位地址,地址可直接给出,或从 DRk 寄存器对中读取(EJMP 的调用版本)。'
+    flags: 无
+    explain: 先将当前的 24 位 PC 压入栈,再调用完整的 24 位地址 {0}。
+  ERET:
+    description: 'ERET:从通过 ECALL 发起的调用返回,从栈中弹出 3 个字节(24 位)的返回地址回到 PC。'
+    flags: 无
+    explain: 从栈中弹出 24 位返回地址回到 PC。
+  TRAP:
+    description: 'TRAP:给调试工具用的软件中断。把返回地址压入栈,然后跳到位于 007BH 的 TRAP 向量。'
+    flags: 无
+    explain: 把返回地址压入栈,然后跳到 TRAP 向量(007BH)。
+  SUB:
+    description: 'SUB:将源寄存器从目的寄存器(Rm/WRj/DRk)中减去,结果存回目的寄存器——经典 SUBB 在 Area III 中的通用寄存器版本。'
+    flags: Cy, OV, AC
+    explain: '{0} ← {0} - {1}。'
+  CMP:
+    description: 'CMP:比较目的寄存器与源寄存器(如同执行 SUB),并据此设置 Cy/OV/AC 标志,但不写回结果。'
+    flags: Cy, OV, AC
+    explain: 比较 {0} 与 {1}(如同执行 SUB);结果会被丢弃。
+  MOVZ:
+    description: 'MOVZ WRj,Rm:将 8 位的 Rm 寄存器零扩展到 16 位的 WRj 寄存器。'
+    flags: 无
+    explain: 将 {1} 零扩展到 16 位寄存器 {0}。
+  MOVH:
+    description: 'MOVH DRk,#data16:将 16 位常数载入 DRk 寄存器的高位字，低位字保持不变。'
+    flags: 无
+    explain: 将 {1} 载入 {0} 的高位字。
+  MOVS:
+    description: 'MOVS WRj,Rm:将 8 位的 Rm 寄存器符号扩展到 16 位的 WRj 寄存器。'
+    flags: 无
+    explain: 将 {1} 符号扩展到 16 位寄存器 {0}。
+  SRA:
+    description: 'SRA:算术右移 1 位——保留符号位(复制到空出的高位),被移出的位进入进位标志 Cy。'
+    flags: Cy
+    explain: 将 {0} 右移 1 位,复制符号位;被移出的位进入 Cy。
+  SRL:
+    description: 'SRL:逻辑右移 1 位——空出的高位填 0,被移出的位进入进位标志 Cy。'
+    flags: Cy
+    explain: 将 {0} 右移 1 位,高位填 0;被移出的位进入 Cy。
+  SLL:
+    description: 'SLL:左移 1 位——空出的低位填 0,被移出的位(原本的高位)进入进位标志 Cy。'
+    flags: Cy
+    explain: 将 {0} 左移 1 位,低位填 0;原本的高位进入 Cy。
+  JE:
+    description: 'JE rel:相等则跳转——若零标志 Z 被设置(上一次 CMP/SUB 等运算结果为 0)则分支。'
+    flags: 无
+    explain: 若 Z = 1,跳转到 {0}。
+  JNE:
+    description: 'JNE rel:不相等则跳转——若零标志 Z 为清零状态则分支。'
+    flags: 无
+    explain: 若 Z = 0,跳转到 {0}。
+  JG:
+    description: 'JG rel:大于则跳转(无符号比较)——若 Z 清零且 Cy 清零则分支。'
+    flags: 无
+    explain: 若 Z = 0 且 Cy = 0,跳转到 {0}。
+  JLE:
+    description: 'JLE rel:小于或等于则跳转(无符号比较)——若 Z 被设置或 Cy 被设置则分支。'
+    flags: 无
+    explain: 若 Z = 1 或 Cy = 1,跳转到 {0}。
+  JSL:
+    description: 'JSL rel:小于则跳转(有符号比较)——若负号标志 N 与溢出标志 OV 不同则分支。'
+    flags: 无
+    explain: 若 N ≠ OV,跳转到 {0}。
+  JSGE:
+    description: 'JSGE rel:大于或等于则跳转(有符号比较)——若 N 等于 OV 则分支。'
+    flags: 无
+    explain: 若 N = OV,跳转到 {0}。
+  JSLE:
+    description: 'JSLE rel:小于或等于则跳转(有符号比较)——若 Z 被设置或 N 与 OV 不同则分支。'
+    flags: 无
+    explain: 若 Z = 1 或 N ≠ OV,跳转到 {0}。
+  JSG:
+    description: 'JSG rel:大于则跳转(有符号比较)——若 Z 清零且 N 等于 OV 则分支。'
+    flags: 无
+    explain: 若 Z = 0 且 N = OV,跳转到 {0}。

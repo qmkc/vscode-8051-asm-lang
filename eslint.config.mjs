@@ -13,6 +13,7 @@ export default [
       parser: typescriptEslint.parser,
       ecmaVersion: 2022,
       sourceType: 'module',
+      parserOptions: { tsconfigRootDir: import.meta.dirname },
     },
 
     rules: {

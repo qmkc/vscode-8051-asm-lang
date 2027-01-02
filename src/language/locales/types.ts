@@ -1,6 +1,10 @@
+import type { SymbolKind } from '@mcs-runtime/core';
 import { OperandType } from '../opcodeTable';
-import { SymbolKind } from '../symbolIndex';
 
+/** Kept as a union (not a single string literal type) so adding another
+ * locale later is just: widen this union, add its data file, and
+ * register it in `index.ts`'s `CATALOGS`/`resolveLocale` - no call site
+ * elsewhere needs to change. */
 export type LocaleCode = 'en' | 'zh-tw' | 'zh-cn';
 
 export interface MnemonicProse {
@@ -19,7 +23,6 @@ export interface LocaleUi {
   noMatchIntro: (mnemonic: string, operandText: string) => string;
   noneOperand: string;
   byteUnit: (bytes: number) => string;
-  callPseudoInstruction: string;
   symbolKindLabel: (kind: SymbolKind) => string;
   definedAtLine: (line: number) => string;
 }
@@ -28,7 +31,7 @@ export interface LocaleCatalog {
   code: LocaleCode;
   instructions: Record<string, MnemonicProse>;
   describeOperand: (text: string, type: OperandType) => string;
-  /** Keyed by the same note ids buildNotes() in hoverLogic.ts selects. */
+  /** Keyed by the same note ids `selectNoteKeys()` in hoverLogic.ts selects. */
   notes: Record<string, string>;
   ui: LocaleUi;
 }

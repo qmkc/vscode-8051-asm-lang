@@ -1,8 +1,8 @@
 {
   "name": "8051-asm-lang",
-  "displayName": "8051 Assembly (A51)",
-  "description": "Syntax highlighting, formatting, diagnostics, hover reference, and IntelliSense for 8051 (MCS-51) A51 assembly.",
-  "version": "0.1.1",
+  "displayName": "MCS-51/251 Assembly (A51/A251)",
+  "description": "Syntax highlighting, formatting, diagnostics, hover reference, IntelliSense and a simulator-backed debugger for MCS-51 (A51) and MCS-251 (A251) assembly.",
+  "version": "0.2.0",
   "private": true,
   "license": "MIT",
   "publisher": "qmkc",
@@ -18,13 +18,15 @@
   "keywords": [
     "8051",
     "mcs-51",
+    "mcs-251",
     "a51",
+    "a251",
     "assembly",
     "keil",
     "microcontroller"
   ],
   "engines": {
-    "vscode": "^1.144.0"
+    "vscode": "^1.90.0"
   },
   "categories": [
     "Programming Languages",
@@ -32,28 +34,28 @@
     "Formatters"
   ],
   "scripts": {
-    "vscode:prepublish": "pnpm run package",
-    "build:grammar": "node scripts/build-grammar.js",
-    "build:locales": "node scripts/build-locales.js",
-    "compile": "pnpm run build:grammar && pnpm run check-types && pnpm run lint && node esbuild.js",
-    "watch": "npm-run-all -p watch:*",
-    "watch:esbuild": "node esbuild.js --watch",
-    "watch:tsc": "tsc --noEmit --watch --project tsconfig.json",
-    "watch:grammar": "node scripts/watch-grammar.js",
-    "watch:locales": "node scripts/watch-locales.js",
-    "package": "pnpm run build:grammar && pnpm run check-types && pnpm run lint && node esbuild.js --production",
-    "compile-tests": "pnpm run build:locales && tsc -p . --outDir out",
-    "watch-tests": "tsc -p . -w --outDir out",
-    "pretest": "pnpm run compile-tests && pnpm run compile && pnpm run lint",
-    "check-types": "pnpm run build:locales && tsc --noEmit",
+    "vscode:prepublish": "pnpm run build",
+    "prebuild": "node scripts/build-grammar.js && node scripts/build-locales.js",
+    "build": "node esbuild.js --production",
+    "watch": "pnpm run prebuild && node esbuild.js --watch",
+    "typecheck": "node scripts/build-locales.js && tsc --noEmit",
     "lint": "eslint src",
-    "test": "vscode-test",
-    "vsce:package": "vsce package",
-    "vsce:publish": "vsce publish"
+    "test": "node scripts/build-locales.js && node scripts/test.js",
+    "test:integration": "node scripts/build-locales.js && node scripts/test.js --integration && vscode-test",
+    "package": "vsce package --no-dependencies",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
-  "activationEvents": [],
+  "activationEvents": [
+    "onDebugResolve:mcsasm"
+  ],
   "main": "./dist/extension.js",
   "l10n": "./l10n",
+  "dependencies": {
+    "@mcs-runtime/core": "^0.1.1",
+    "@vscode/debugadapter": "^1.68.0",
+    "@vscode/debugprotocol": "^1.68.0"
+  },
   "contributes": {
     "languages": [
       {
@@ -67,6 +69,17 @@
           ".a51"
         ],
         "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "a251",
+        "aliases": [
+          "MCS-251 Assembly (A251)",
+          "a251"
+        ],
+        "extensions": [
+          ".a251"
+        ],
+        "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
@@ -74,56 +87,73 @@
         "language": "a51",
         "scopeName": "source.a51",
         "path": "./syntaxes/a51.tmLanguage.json"
+      },
+      {
+        "language": "a251",
+        "scopeName": "source.a251",
+        "path": "./syntaxes/a251.tmLanguage.json"
       }
     ],
     "snippets": [
       {
         "language": "a51",
         "path": "./snippets/a51.code-snippets"
+      },
+      {
+        "language": "a251",
+        "path": "./snippets/a251.code-snippets"
       }
     ],
     "configuration": {
-      "title": "%a51.configuration.title%",
+      "title": "MCS Assembly",
       "properties": {
-        "a51.format.mnemonicColumn": {
+        "mcsAsm.format.mnemonicColumn": {
           "type": "number",
           "default": 8,
-          "description": "%a51.format.mnemonicColumn.description%"
+          "description": "Column (0-indexed) the mnemonic/directive starts at.",
+          "minimum": 0,
+          "maximum": 200
         },
-        "a51.format.operandColumn": {
+        "mcsAsm.format.operandColumn": {
           "type": "number",
           "default": 16,
-          "description": "%a51.format.operandColumn.description%"
+          "description": "Column (0-indexed) the operand list starts at.",
+          "minimum": 0,
+          "maximum": 200
         },
-        "a51.format.commentColumn": {
+        "mcsAsm.format.commentColumn": {
           "type": "number",
           "default": 40,
-          "description": "%a51.format.commentColumn.description%"
+          "description": "Column (0-indexed) a trailing comment starts at.",
+          "minimum": 0,
+          "maximum": 200
         },
-        "a51.format.indentStyle": {
+        "mcsAsm.format.indentStyle": {
           "type": "string",
           "enum": [
             "spaces",
             "tabs"
           ],
           "default": "spaces",
-          "description": "%a51.format.indentStyle.description%"
+          "description": "Whether column alignment uses spaces or tabs."
         },
-        "a51.format.tabSize": {
+        "mcsAsm.format.tabSize": {
           "type": "number",
           "default": 8,
-          "description": "%a51.format.tabSize.description%"
+          "description": "Width of one tab stop, when indentStyle is tabs.",
+          "minimum": 1,
+          "maximum": 16
         },
-        "a51.format.longLabelStyle": {
+        "mcsAsm.format.longLabelStyle": {
           "type": "string",
           "enum": [
             "newline",
             "sameLine"
           ],
           "default": "newline",
-          "description": "%a51.format.longLabelStyle.description%"
+          "description": "Where the mnemonic goes when a label is too long to share its line within mnemonicColumn."
         },
-        "a51.format.caseStyle": {
+        "mcsAsm.format.caseStyle": {
           "type": "string",
           "enum": [
             "preserve",
@@ -131,105 +161,277 @@
             "lower"
           ],
           "default": "preserve",
-          "description": "%a51.format.caseStyle.description%"
+          "description": "Case-normalize mnemonics/directives/registers on format."
         },
-        "a51.format.commaSpacing": {
+        "mcsAsm.format.commaSpacing": {
           "type": "string",
           "enum": [
             "preserve",
             "space"
           ],
           "default": "preserve",
-          "description": "%a51.format.commaSpacing.description%"
+          "description": "Whether a space follows every operand-separating comma."
         },
-        "a51.format.semicolonSpacing": {
+        "mcsAsm.format.semicolonSpacing": {
           "type": "string",
           "enum": [
             "preserve",
             "space"
           ],
           "default": "preserve",
-          "description": "%a51.format.semicolonSpacing.description%"
+          "description": "Whether a space precedes every comment's leading semicolon."
         },
-        "a51.format.indentMacroBody": {
+        "mcsAsm.format.indentMacroBody": {
           "type": "boolean",
           "default": false,
-          "description": "%a51.format.indentMacroBody.description%"
+          "description": "Indent the body of a MACRO/REPT/WHILE/IF block one extra level."
         },
-        "a51.format.maxBlankLines": {
+        "mcsAsm.format.maxBlankLines": {
           "type": "number",
           "default": 1,
           "minimum": 0,
-          "description": "%a51.format.maxBlankLines.description%"
+          "description": "Maximum consecutive blank lines a format pass leaves in place.",
+          "maximum": 100
         },
-        "a51.diagnostics.enable": {
+        "mcsAsm.diagnostics.enable": {
           "type": "boolean",
           "default": true,
-          "description": "%a51.diagnostics.enable.description%"
+          "description": "Underline problems the assembler reports."
         },
-        "a51.diagnostics.severity": {
+        "mcsAsm.diagnostics.severity": {
           "type": "object",
           "default": {},
           "properties": {
-            "AS001": {
+            "ASM": {
               "type": "string",
-              "enum": ["error", "warning", "off"],
-              "description": "unknown-instruction"
+              "enum": [
+                "error",
+                "warning",
+                "off"
+              ],
+              "description": "assembler-error - anything the assembler reports (unknown instruction, bad operand, unresolved symbol, unmatched block, ...)"
             },
-            "AS002": {
+            "DUP": {
               "type": "string",
-              "enum": ["error", "warning", "off"],
-              "description": "unmatched-end"
-            },
-            "AS003": {
-              "type": "string",
-              "enum": ["error", "warning", "off"],
-              "description": "unclosed-block"
-            },
-            "AM001": {
-              "type": "string",
-              "enum": ["error", "warning", "off"],
-              "description": "operand-count"
-            },
-            "AM002": {
-              "type": "string",
-              "enum": ["error", "warning", "off"],
-              "description": "invalid-indirect"
-            },
-            "AM003": {
-              "type": "string",
-              "enum": ["error", "warning", "off"],
-              "description": "unresolved-label"
-            },
-            "AM004": {
-              "type": "string",
-              "enum": ["error", "warning", "off"],
-              "description": "duplicate-symbol"
+              "enum": [
+                "error",
+                "warning",
+                "off"
+              ],
+              "description": "duplicate-symbol - a label/EQU/BIT/.../SEGMENT name defined more than once"
             }
           },
           "additionalProperties": false,
-          "description": "%a51.diagnostics.severity.description%"
+          "description": "Per-rule severity overrides. 'off' drops the diagnostic entirely."
         }
       }
-    }
+    },
+    "commands": [
+      {
+        "command": "mcsAsm.debug",
+        "title": "Debug A51/A251 File"
+      },
+      {
+        "command": "mcsAsm.live.addWatch",
+        "title": "Add Live Watch Expression",
+        "icon": "$(add)"
+      },
+      {
+        "command": "mcsAsm.live.removeWatch",
+        "title": "Remove Live Watch Expression",
+        "icon": "$(close)"
+      },
+      {
+        "command": "mcsAsm.live.edit",
+        "title": "Change Value",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "mcsAsm.live.setFormat",
+        "title": "Set Number Format",
+        "icon": "$(symbol-numeric)"
+      },
+      {
+        "command": "mcsAsm.live.sendUart",
+        "title": "Send Text to Serial Port",
+        "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "mcsAsm.live.togglePin",
+        "title": "Toggle Pin Level"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "mcsAsmLive",
+          "title": "MCS Live",
+          "icon": "media/live.svg"
+        }
+      ]
+    },
+    "views": {
+      "mcsAsmLive": [
+        {
+          "id": "mcsAsm.live",
+          "name": "MCS Live",
+          "when": "debugType == 'mcsasm'"
+        }
+      ]
+    },
+    "menus": {
+      "view/title": [
+        {
+          "command": "mcsAsm.live.addWatch",
+          "when": "view == mcsAsm.live",
+          "group": "navigation"
+        },
+        {
+          "command": "mcsAsm.live.setFormat",
+          "when": "view == mcsAsm.live",
+          "group": "navigation"
+        },
+        {
+          "command": "mcsAsm.live.sendUart",
+          "when": "view == mcsAsm.live",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "mcsAsm.live.addWatch",
+          "when": "view == mcsAsm.live && viewItem == mcsLiveWatches",
+          "group": "inline"
+        },
+        {
+          "command": "mcsAsm.live.edit",
+          "when": "view == mcsAsm.live && viewItem =~ /^mcsLive(Watch|Variable)$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "mcsAsm.live.removeWatch",
+          "when": "view == mcsAsm.live && viewItem == mcsLiveWatch",
+          "group": "inline@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "mcsAsm.live.removeWatch",
+          "when": "false"
+        },
+        {
+          "command": "mcsAsm.live.edit",
+          "when": "false"
+        },
+        {
+          "command": "mcsAsm.live.addWatch",
+          "when": "debugType == 'mcsasm'"
+        },
+        {
+          "command": "mcsAsm.live.setFormat",
+          "when": "debugType == 'mcsasm'"
+        },
+        {
+          "command": "mcsAsm.live.sendUart",
+          "when": "debugType == 'mcsasm'"
+        },
+        {
+          "command": "mcsAsm.live.togglePin",
+          "when": "false"
+        }
+      ]
+    },
+    "breakpoints": [
+      {
+        "language": "a51"
+      },
+      {
+        "language": "a251"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "mcsasm",
+        "label": "MCS Assembly Simulator",
+        "languages": [
+          "a51",
+          "a251"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Absolute path to the .a51/.asm (classic) or .a251 (MCS-251) file to assemble and run.",
+                "default": "${file}"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Pause before the first instruction so breakpoints/initial state can be inspected.",
+                "default": true
+              },
+              "core": {
+                "type": "string",
+                "enum": [
+                  "classic",
+                  "mcs251"
+                ],
+                "description": "The CPU to simulate. By default the 8051 for .a51/.asm files and the MCS-251 (Binary mode) for .a251 files."
+              },
+              "oscillatorMHz": {
+                "type": "number",
+                "description": "Crystal frequency in MHz, used for the elapsed time shown under Registers (12 clocks per machine cycle).",
+                "default": 12
+              },
+              "wideInterruptFrame": {
+                "type": "boolean",
+                "description": "MCS-251 only: configuration bit INTR. When true an interrupt pushes four bytes (PSW1 and the 24-bit PC) instead of two.",
+                "default": false
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "mcsasm",
+            "request": "launch",
+            "name": "Debug A51/A251 File",
+            "program": "${file}",
+            "stopOnEntry": true
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "Debug A51/A251 File",
+            "description": "Assembles the active file and runs it in the simulator.",
+            "body": {
+              "type": "mcsasm",
+              "request": "launch",
+              "name": "Debug A51/A251 File",
+              "program": "^\"\\${file}\"",
+              "stopOnEntry": true
+            }
+          }
+        ]
+      }
+    ]
   },
   "devDependencies": {
     "@types/js-yaml": "^4.0.9",
     "@types/mocha": "^10.0.10",
     "@types/node": "24.x",
-    "@types/vscode": "^1.144.0",
-    "@vscode/test-cli": "^0.0.15",
+    "@types/vscode": "~1.90.0",
+    "@vscode/test-cli": "^0.0.16",
     "@vscode/test-electron": "^3.0.0",
     "@vscode/vsce": "^4.1.0",
     "esbuild": "^0.28.1",
     "eslint": "^10.5.0",
     "js-yaml": "^5.5.0",
-    "npm-run-all": "^4.1.5",
-    "typescript": "^6.0.3",
+    "prettier": "^3.10.3",
+    "typescript": "^5",
     "typescript-eslint": "^8.61.1"
-  },
-  "overrides": {
-    "diff": "^8.0.4",
-    "serialize-javascript": "^7.0.6"
   }
 }

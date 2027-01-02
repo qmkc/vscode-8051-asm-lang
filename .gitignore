@@ -3,7 +3,7 @@ dist
 node_modules
 .vscode-test/
 *.vsix
-# Generated from syntaxes/a51.tmLanguage.yaml by `pnpm run build:grammar`.
-syntaxes/a51.tmLanguage.json
-# Generated from src/language/locales/data/*.yaml by `pnpm run build:locales`.
+# Generated from syntaxes/*.tmLanguage.yaml by scripts/build-grammar.js.
+syntaxes/*.tmLanguage.json
+# Generated from src/language/locales/data/*.yaml by scripts/build-locales.js.
 src/language/locales/generated/

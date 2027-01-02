@@ -1,4 +1,4 @@
-import { SymbolDef, SymbolKind } from './symbolIndex';
+import { isIdentifier, type SymbolDef, type SymbolKind } from '@mcs-runtime/core';
 import { Encoding, OpcodeEntry, OperandType } from './opcodeTable';
 import { LocaleCatalog } from './locales/types';
 
@@ -65,31 +65,14 @@ export function satisfies(
     case 'notbit':
       return t.startsWith('/');
     case 'bit':
-      if (
-        t.startsWith('#') ||
-        t.startsWith('@') ||
-        t.startsWith('/') ||
-        isReserved
-      ) {
+      if (t.startsWith('#') || t.startsWith('@') || t.startsWith('/') || isReserved) {
         return false;
       }
-      return (
-        symbolKind === 'bit' || /\.[0-7]$/.test(t) || symbolKind === undefined
-      );
+      return symbolKind === 'bit' || /\.[0-7]$/.test(t) || symbolKind === undefined;
     case 'direct':
-      return (
-        !t.startsWith('#') &&
-        !t.startsWith('@') &&
-        !t.startsWith('/') &&
-        !isReserved
-      );
+      return !t.startsWith('#') && !t.startsWith('@') && !t.startsWith('/') && !isReserved;
     case 'rel':
-      return (
-        !t.startsWith('#') &&
-        !t.startsWith('@') &&
-        !t.startsWith('/') &&
-        !isReserved
-      );
+      return !t.startsWith('#') && !t.startsWith('@') && !t.startsWith('/') && !isReserved;
     default:
       return false;
   }
@@ -112,9 +95,7 @@ export function matchEncoding(
     }
     const allSatisfy = encoding.operands.every((type, i) => {
       const text = operandTexts[i];
-      const kind = /^[A-Za-z_?][A-Za-z0-9_?]*$/.test(text)
-        ? symbolKindOf(text)
-        : undefined;
+      const kind = isIdentifier(text) ? symbolKindOf(text) : undefined;
       return satisfies(text, type, kind);
     });
     if (allSatisfy) {
@@ -163,7 +144,7 @@ function selectNoteKeys(mnemonic: string, encoding: Encoding): string[] {
   return keys;
 }
 
-/** Renders the full hover body as Markdown in the given locale, for the already-resolved instruction/encoding data. */
+/** Renders the full hover body as Markdown for the already-resolved instruction/encoding data - the classic-MCS-51, opcode-table-backed path (an Area-III-exclusive mnemonic has no `entry`/`match` to call this with - see `renderDescriptionOnlyMarkdown`). */
 export function renderHoverMarkdown(
   catalog: LocaleCatalog,
   mnemonicUpper: string,
@@ -179,12 +160,7 @@ export function renderHoverMarkdown(
 
   const lines: string[] = [];
   const mnemonicAndOperands = `${mnemonicUpper}${operandText ? ' ' + operandText : ''}`;
-  lines.push(
-    `### ${catalog.ui.heading(mnemonicAndOperands, label)}`,
-    '',
-    prose.description,
-    '',
-  );
+  lines.push(`### ${catalog.ui.heading(mnemonicAndOperands, label)}`, '', prose.description, '');
 
   if (match) {
     const phrases = match.encoding.operands.map((type, i) =>
@@ -223,16 +199,34 @@ export function renderHoverMarkdown(
   return lines.join('\n');
 }
 
-/** Renders the hover body for a bare reference to a label/EQU/SET/BIT/data/macro symbol: its kind, value or parameter list (if any), defining line, and doc comment (the `;` comment block directly above its definition), if any. */
-export function renderSymbolHoverMarkdown(
+/** Renders a description-only hover body for a mnemonic with prose but no
+ * `OPCODE_TABLE` entry - every MCS-251 Area-III-exclusive mnemonic today
+ * (see this module's own header comment on why no such table exists for
+ * them yet). */
+export function renderDescriptionOnlyMarkdown(
   catalog: LocaleCatalog,
-  def: SymbolDef,
-): string {
-  const lines: string[] = [];
-  lines.push(
-    `### \`${def.name}\` — ${catalog.ui.symbolKindLabel(def.kind)}`,
+  mnemonicUpper: string,
+  operandText: string,
+  label: string | undefined,
+): string | undefined {
+  const prose = catalog.instructions[mnemonicUpper];
+  if (!prose) {
+    return undefined;
+  }
+  const mnemonicAndOperands = `${mnemonicUpper}${operandText ? ' ' + operandText : ''}`;
+  return [
+    `### ${catalog.ui.heading(mnemonicAndOperands, label)}`,
     '',
-  );
+    prose.description,
+    '',
+    catalog.ui.flagsLabel(prose.flags),
+  ].join('\n');
+}
+
+/** Renders the hover body for a bare reference to a label/EQU/SET/BIT/data/macro symbol: its kind, value or parameter list (if any), defining line, and doc comment (the `;` comment block directly above its definition), if any. */
+export function renderSymbolHoverMarkdown(catalog: LocaleCatalog, def: SymbolDef): string {
+  const lines: string[] = [];
+  lines.push(`### \`${def.name}\` — ${catalog.ui.symbolKindLabel(def.kind)}`, '');
 
   if (def.detail) {
     lines.push(`\`${def.detail}\``, '');

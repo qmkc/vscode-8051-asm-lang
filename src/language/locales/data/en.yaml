@@ -38,7 +38,6 @@ ui:
   noneOperand: (none)
   byteUnitOne: '{0} byte'
   byteUnitMany: '{0} bytes'
-  callPseudoInstruction: 'CALL: an A51 pseudo-instruction. The assembler picks `ACALL` (same page) or `LCALL` (anywhere) automatically based on the distance to the target, so it has no fixed opcode/length/cycle count.'
   symbolKindLabel:
     label: label
     equ: EQU constant
@@ -236,3 +235,93 @@ instructions:
     description: 'NOP: does nothing except consume one machine cycle - useful for precise timing or alignment.'
     flags: None
     explain: Perform no operation; just consumes 1 machine cycle.
+
+  # ---- MCS-251/A251 Area III (no OPCODE_TABLE entry - description-only
+  # hover, see hoverLogic.ts's renderDescriptionOnlyMarkdown). Semantics
+  # sourced directly from crates/mcs251-isa/src/execute.rs's own
+  # already-verified implementation (same primary-source bar the rest of
+  # this project holds itself to), not re-derived from the datasheet by
+  # hand. `explain`/`flags` are included for shape-consistency with the
+  # classic entries above even though the current a251 hover path doesn't
+  # call `explain` (no OPCODE_TABLE encoding to resolve operand phrases
+  # against) - ready to use as-is if that ever changes. ----
+  EJMP:
+    description: 'EJMP addr24 / EJMP @DRk: an extended jump to a full 24-bit address, given directly or read from a DRk register pair - the MCS-251 analog of LJMP that is not limited to the current 64KB code bank.'
+    flags: None
+    explain: Jump to the full 24-bit address {0}.
+  ECALL:
+    description: 'ECALL addr24 / ECALL @DRk: an extended call - pushes the current 24-bit PC onto the stack, then jumps to a full 24-bit address, given directly or read from a DRk register pair (EJMP’s call counterpart).'
+    flags: None
+    explain: Push the current 24-bit PC onto the stack, then call the full 24-bit address {0}.
+  ERET:
+    description: 'ERET: returns from a call made via ECALL, popping a 3-byte (24-bit) return address off the stack back into PC.'
+    flags: None
+    explain: Pop the 24-bit return address off the stack back into PC.
+  TRAP:
+    description: 'TRAP: a software interrupt meant for debugging tools. It pushes the return address and jumps to the TRAP vector at 007BH.'
+    flags: None
+    explain: Push the return address and jump to the TRAP vector (007BH).
+  SUB:
+    description: 'SUB: subtracts the source register from the destination register (Rm/WRj/DRk), storing the result back in the destination - the Area III generic-register counterpart of classic SUBB.'
+    flags: Cy, OV, AC
+    explain: '{0} ← {0} - {1}.'
+  CMP:
+    description: 'CMP: compares the destination and source registers (as if by SUB) and sets the Cy/OV/AC flags accordingly, without writing the result back.'
+    flags: Cy, OV, AC
+    explain: Compare {0} and {1} (as if by SUB); the result is discarded.
+  MOVZ:
+    description: 'MOVZ WRj,Rm: zero-extends an 8-bit Rm register into a 16-bit WRj register.'
+    flags: None
+    explain: Zero-extend {1} into the 16-bit register {0}.
+  MOVH:
+    description: 'MOVH DRk,#data16: loads a 16-bit constant into the upper word of a DRk register; the lower word is kept.'
+    flags: None
+    explain: Load {1} into the upper word of {0}.
+  MOVS:
+    description: 'MOVS WRj,Rm: sign-extends an 8-bit Rm register into a 16-bit WRj register.'
+    flags: None
+    explain: Sign-extend {1} into the 16-bit register {0}.
+  SRA:
+    description: 'SRA: arithmetic shift right by one bit - the sign bit is preserved (replicated into the vacated high bit), and the bit shifted out goes into the carry flag Cy.'
+    flags: Cy
+    explain: Shift {0} right by one bit, replicating the sign bit; the bit shifted out goes into Cy.
+  SRL:
+    description: 'SRL: logical shift right by one bit - the vacated high bit is filled with 0, and the bit shifted out goes into the carry flag Cy.'
+    flags: Cy
+    explain: Shift {0} right by one bit, filling the high bit with 0; the bit shifted out goes into Cy.
+  SLL:
+    description: 'SLL: shift left by one bit - the vacated low bit is filled with 0, and the bit shifted out (the old high bit) goes into the carry flag Cy.'
+    flags: Cy
+    explain: Shift {0} left by one bit, filling the low bit with 0; the old high bit goes into Cy.
+  JE:
+    description: 'JE rel: jump if equal - branches if the zero flag Z is set (the last CMP/SUB/etc. result was zero).'
+    flags: None
+    explain: If Z = 1, jump to {0}.
+  JNE:
+    description: 'JNE rel: jump if not equal - branches if the zero flag Z is clear.'
+    flags: None
+    explain: If Z = 0, jump to {0}.
+  JG:
+    description: 'JG rel: jump if greater (unsigned comparison) - branches if Z is clear and Cy is clear.'
+    flags: None
+    explain: If Z = 0 and Cy = 0, jump to {0}.
+  JLE:
+    description: 'JLE rel: jump if less-or-equal (unsigned comparison) - branches if Z is set or Cy is set.'
+    flags: None
+    explain: If Z = 1 or Cy = 1, jump to {0}.
+  JSL:
+    description: 'JSL rel: jump if less (signed comparison) - branches if the negative flag N differs from the overflow flag OV.'
+    flags: None
+    explain: If N ≠ OV, jump to {0}.
+  JSGE:
+    description: 'JSGE rel: jump if greater-or-equal (signed comparison) - branches if N equals OV.'
+    flags: None
+    explain: If N = OV, jump to {0}.
+  JSLE:
+    description: 'JSLE rel: jump if less-or-equal (signed comparison) - branches if Z is set or N differs from OV.'
+    flags: None
+    explain: If Z = 1 or N ≠ OV, jump to {0}.
+  JSG:
+    description: 'JSG rel: jump if greater (signed comparison) - branches if Z is clear and N equals OV.'
+    flags: None
+    explain: If Z = 0 and N = OV, jump to {0}.

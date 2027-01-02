@@ -1,17 +1,12 @@
 {
   "comments": {
-    // A51 only supports line comments starting with ";"
-    "lineComment": {
-      "comment": ";"
-    }
+    "lineComment": ";"
   },
-  // symbols used as brackets
   "brackets": [
     ["{", "}"],
     ["[", "]"],
     ["(", ")"]
   ],
-  // symbols that are auto closed when typing
   "autoClosingPairs": [
     ["{", "}"],
     ["[", "]"],
@@ -19,7 +14,6 @@
     ["\"", "\""],
     ["'", "'"]
   ],
-  // symbols that can be used to surround a selection
   "surroundingPairs": [
     ["{", "}"],
     ["[", "]"],
