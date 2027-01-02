@@ -6,6 +6,7 @@ import type { DebugProtocol } from '@vscode/debugprotocol';
 import type { Runtime } from '@mcs-runtime/core';
 
 import { McsDebugSession, type DebugHost, type SessionLimits } from '../debug/debugSession';
+import type { PanelState } from '../panel/view';
 import { rt } from './testRuntime';
 
 const MAIN = [
@@ -779,6 +780,94 @@ suite('debug session', () => {
     assert.strictEqual(await c.stoppedReason(), 'instruction breakpoint');
     const output = (await c.event('output')) as DebugProtocol.OutputEvent;
     assert.strictEqual(output.body.output, 'at 0x01\n');
+  });
+
+  test('the Machine panel reads the whole machine, stopped or running', async () => {
+    const c = start();
+    fs.writeFileSync(
+      main,
+      [
+        '        MOV SCON,#50H',
+        '        MOV P1,#0A5H',
+        '        MOV 30H,#7',
+        '        MOV SBUF,#41H',
+        'E:      SJMP E',
+      ].join('\n'),
+    );
+    await c.launch(main);
+    const read = async () => (await c.request('mcsPanel')).body as PanelState;
+    const entry = await read();
+    assert.strictEqual(entry.running, false);
+    assert.strictEqual(entry.core, 'classic');
+    assert.strictEqual(entry.idata.length, 256);
+    assert.strictEqual(entry.sfr.length, 128);
+    assert.deepStrictEqual(entry.extra, []);
+    assert.strictEqual(entry.uart, '');
+
+    await c.request('continue', { threadId: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const running = await read();
+    assert.strictEqual(running.running, true);
+    assert.strictEqual(running.stops, entry.stops);
+    assert.strictEqual(running.pins[1], 0xa5);
+    assert.strictEqual(running.idata[0x30], 7);
+    assert.strictEqual(running.sfr[0x98 - 0x80]! & 0xf0, 0x50);
+    // Serial output reaches the panel without waiting for a stop.
+    assert.strictEqual(running.uart, 'A');
+    assert.strictEqual(running.uartTotal, 1);
+
+    // A pin held low from outside shows on the pins, not in the latch.
+    await c.request('setExpression', { expression: 'P1.IN.0', value: '0' });
+    const held = await read();
+    assert.strictEqual(held.pins[1], 0xa4);
+    assert.strictEqual(held.portInputs[1], 0xfe);
+    assert.strictEqual(held.sfr[0x90 - 0x80], 0xa5);
+
+    // Where it executes is not moved under a running program.
+    const moved = await c.request('setExpression', { expression: 'PC', value: '0' });
+    assert.strictEqual(moved.success, false);
+    assert.match(moved.message ?? '', /Pause the program/);
+
+    await c.request('pause', { threadId: 1 });
+    await c.event('stopped');
+    assert.strictEqual((await read()).stops, entry.stops + 1);
+    assert.ok((await c.request('setExpression', { expression: 'PC', value: '0' })).success);
+  });
+
+  test('a byte of internal RAM above 7FH can be written for the Machine panel', async () => {
+    const c = start();
+    await c.launch(main);
+    assert.ok((await c.request('mcsSetIdata', { address: 0x90, value: '0x5A' })).success);
+    assert.ok((await c.request('mcsSetIdata', { address: 0x31, value: '~0 & 0x0F' })).success);
+    const state = (await c.request('mcsPanel')).body as PanelState;
+    assert.strictEqual(state.idata[0x90], 0x5a);
+    assert.strictEqual(state.idata[0x31], 0x0f);
+    // The SFR at the same address is another place.
+    assert.strictEqual(state.sfr[0x90 - 0x80], 0xff);
+    const tooBig = await c.request('mcsSetIdata', { address: 0x90, value: '256' });
+    assert.strictEqual(tooBig.success, false);
+    assert.match(tooBig.message ?? '', /does not fit in a byte/);
+    assert.strictEqual(
+      (await c.request('mcsSetIdata', { address: 0x100, value: '1' })).success,
+      false,
+    );
+  });
+
+  test('the Machine panel gets the MCS-251 register file', async () => {
+    const c = start();
+    const file = path.join(dir, 'wide.a251');
+    fs.writeFileSync(file, '        MOV WR4,#1234H\nE:      SJMP E\n');
+    await c.launch(file);
+    await c.request('next', { threadId: 1 });
+    await c.event('stopped');
+    const state = (await c.request('mcsPanel')).body as PanelState;
+    assert.strictEqual(state.core, 'mcs251');
+    assert.deepStrictEqual(
+      state.extra.find((reg) => reg.name === 'WR4'),
+      { name: 'WR4', value: 0x1234, bits: 16 },
+    );
+    assert.ok(state.extra.some((reg) => reg.name === 'R8' && reg.bits === 8));
+    assert.ok(state.extra.some((reg) => reg.name === 'DR56' && reg.bits === 32));
   });
 
   test('a byte sent to the serial port trips a data breakpoint on RI and shows in SBUF', async () => {

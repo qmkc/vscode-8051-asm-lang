@@ -1,6 +1,8 @@
 # Ship only what the extension loads at run time.
 **
 !dist/extension.js
+!dist/panel.js
+!dist/panel.css
 !dist/mcs_wasm_bg.wasm
 !syntaxes/*.tmLanguage.json
 !snippets/**

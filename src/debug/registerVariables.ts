@@ -156,17 +156,21 @@ export function peripheralsScope(snapshot: MachineSnapshot): Variable[] {
   ];
 }
 
-/** `R8`-`R15`, `WRj` and `DRk`. Empty on the classic core. */
-export function mcs251RegistersScope(snapshot: MachineSnapshot): Variable[] {
+/** The names of `R8`-`R15`, `WRj` and `DRk`. Empty on the classic core. */
+export function mcs251RegisterNames(snapshot: MachineSnapshot): string[] {
   if (!snapshot.registerFile) {
     return [];
   }
-  const names = [
+  return [
     ...Array.from({ length: 8 }, (_, i) => `R${i + 8}`),
     ...Array.from({ length: 16 }, (_, i) => `WR${i * 2}`),
     ...DRK_LOCATIONS.map((k) => `DR${k}`),
   ];
-  return names.map((name) => register(snapshot, name));
+}
+
+/** `R8`-`R15`, `WRj` and `DRk`. Empty on the classic core. */
+export function mcs251RegistersScope(snapshot: MachineSnapshot): Variable[] {
+  return mcs251RegisterNames(snapshot).map((name) => register(snapshot, name));
 }
 
 /**
