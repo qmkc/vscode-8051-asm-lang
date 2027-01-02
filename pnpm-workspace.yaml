@@ -7,8 +7,12 @@ minimumReleaseAgeExclude:
   - '@mcs-runtime/wasm@0.1.1'
 
 # Patched versions of packages that the build and test tools bring in.
-# None of them is part of the packaged extension.
+# None of them is part of the packaged extension. @vscode/test-cli stays
+# at 0.0.15: its next release runs the tests with a mocha that the
+# oldest supported VS Code cannot load.
 overrides:
+  diff: ^8.0.3
   esbuild: ^0.28.2
   glob: ^15.0.14
   minimatch: ^11.0.25
+  serialize-javascript: ^7.1.3
