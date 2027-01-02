@@ -7,6 +7,8 @@ and simulation are done by the Rust core of
 WebAssembly and used through `@mcs-runtime/core`; nothing is installed or
 run outside the extension.
 
+![The Machine panel beside a program stopped in the debugger, with inline values](assets/debugger.png)
+
 ## Languages
 
 | Language id | Files          | Dialect                                                                                               |
@@ -15,6 +17,8 @@ run outside the extension.
 | `a251`      | `.a251`        | MCS-251: everything in `a51` plus the MCS-251 instructions and the `R8`-`R15`, `WRj`, `DRk` registers |
 
 ## Features
+
+![Syntax highlighting](assets/highlighting.png)
 
 - Syntax highlighting. The keyword lists are generated from the
   assembler's own mnemonic and directive tables.
@@ -202,14 +206,14 @@ watches the register bank that is active when it is set.
 
 ## Commands
 
-| Command                        | Title               | Notes                                                                  |
-| ------------------------------ | ------------------- | ---------------------------------------------------------------------- |
-| `mcsAsm.debug`                 | Debug A51/A251 File | Starts debugging the active file.                                      |
-| `mcsAsm.machine.open` | Open Machine Panel in an Editor Tab | The Machine view, in a tab beside the editor. |
-| `mcsAsm.live.setFormat`        | Set Number Format | Hexadecimal, binary or decimal in the MCS Live view. |
-| `mcsAsm.live.sendUart`         | Send Text to Serial Port | Feeds the program's UART receiver. |
-| `mcsAsm.live.addWatch`         | Add Live Watch Expression | Adds an expression to the MCS Live view.                         |
-| `mcsAsm.disableDiagnosticRule` | (none)              | Used by the "Disable this rule" quick fix; not in the Command Palette. |
+| Command                        | Title                               | Notes                                                                  |
+| ------------------------------ | ----------------------------------- | ---------------------------------------------------------------------- |
+| `mcsAsm.debug`                 | Debug A51/A251 File                 | Starts debugging the active file.                                      |
+| `mcsAsm.machine.open`          | Open Machine Panel in an Editor Tab | The Machine view, in a tab beside the editor.                          |
+| `mcsAsm.live.setFormat`        | Set Number Format                   | Hexadecimal, binary or decimal in the MCS Live view.                   |
+| `mcsAsm.live.sendUart`         | Send Text to Serial Port            | Feeds the program's UART receiver.                                     |
+| `mcsAsm.live.addWatch`         | Add Live Watch Expression           | Adds an expression to the MCS Live view.                               |
+| `mcsAsm.disableDiagnosticRule` | (none)                              | Used by the "Disable this rule" quick fix; not in the Command Palette. |
 
 ## Settings
 
