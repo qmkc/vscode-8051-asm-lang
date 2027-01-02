@@ -7,6 +7,8 @@ and simulation are done by the Rust core of
 WebAssembly and used through `@mcs-runtime/core`; nothing is installed or
 run outside the extension.
 
+![The Machine panel beside a program stopped in the debugger, with inline values](assets/debugger.png)
+
 ## Languages
 
 | Language id | Files          | Dialect                                                                                               |
@@ -174,7 +176,20 @@ Supported:
 - Serial port: what the program sends appears in the Debug Console;
   `uart TEXT` there, or the Live view's send button, feeds its receiver.
 - **MCS Live**, an icon of its own in the activity bar on the left,
-  present only while an `mcsasm` session is active. Its title bar sets
+  shown while an assembly file is open or an `mcsasm` session is active.
+  It holds two views, **Machine** and **Watch & Variables**.
+- **Machine** draws the chip: registers and the PSW flags, the pins of
+  P0-P3, a seven-segment display and a row of LEDs wired to a port of
+  your choice, the timers and interrupt enables, the serial port, and
+  internal RAM with the stack. It follows the program while it runs.
+  Amber marks what changed since the program last stopped. Click a
+  value to type a new one (a number or an expression), a flag to flip
+  it, a pin to hold it low from outside as a pressed button would, and
+  type into the UART box to send text to the program. HEX / DEC / BIN
+  sets how numbers are written. The button in the view's title bar
+  opens the same panel as an editor tab, where it has room for several
+  columns. Before a session starts it offers to debug the current file.
+- **Watch & Variables** is a plain list. Its title bar sets
   the number format (hexadecimal, binary or decimal), and the pencil on
   a row changes that value, also while the program runs. It shows
   the same registers and its own watch expressions and keeps updating while the
@@ -189,13 +204,14 @@ watches the register bank that is active when it is set.
 
 ## Commands
 
-| Command                        | Title               | Notes                                                                  |
-| ------------------------------ | ------------------- | ---------------------------------------------------------------------- |
-| `mcsAsm.debug`                 | Debug A51/A251 File | Starts debugging the active file.                                      |
-| `mcsAsm.live.setFormat`        | Set Number Format | Hexadecimal, binary or decimal in the MCS Live view. |
-| `mcsAsm.live.sendUart`         | Send Text to Serial Port | Feeds the program's UART receiver. |
-| `mcsAsm.live.addWatch`         | Add Live Watch Expression | Adds an expression to the MCS Live view.                         |
-| `mcsAsm.disableDiagnosticRule` | (none)              | Used by the "Disable this rule" quick fix; not in the Command Palette. |
+| Command                        | Title                               | Notes                                                                  |
+| ------------------------------ | ----------------------------------- | ---------------------------------------------------------------------- |
+| `mcsAsm.debug`                 | Debug A51/A251 File                 | Starts debugging the active file.                                      |
+| `mcsAsm.machine.open`          | Open Machine Panel in an Editor Tab | The Machine view, in a tab beside the editor.                          |
+| `mcsAsm.live.setFormat`        | Set Number Format                   | Hexadecimal, binary or decimal in the MCS Live view.                   |
+| `mcsAsm.live.sendUart`         | Send Text to Serial Port            | Feeds the program's UART receiver.                                     |
+| `mcsAsm.live.addWatch`         | Add Live Watch Expression           | Adds an expression to the MCS Live view.                               |
+| `mcsAsm.disableDiagnosticRule` | (none)                              | Used by the "Disable this rule" quick fix; not in the Command Palette. |
 
 ## Settings
 

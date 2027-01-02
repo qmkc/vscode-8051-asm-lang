@@ -1,0 +1,711 @@
+/* The Machine panel. Surfaces, text and controls take the editor's own
+   theme colours, so the panel belongs to whatever theme is active. One
+   colour is the panel's own: amber for what changed since the program
+   last stopped. The display and the LEDs are drawn as the parts they
+   are, the same in every theme. */
+
+:root {
+  --ink: var(--vscode-foreground);
+  --soft: var(--vscode-descriptionForeground);
+  --rule: var(--vscode-widget-border, var(--vscode-panel-border, rgb(128 128 128 / 0.35)));
+  --raised: var(--vscode-input-background);
+  --hover: var(--vscode-list-hoverBackground);
+  --focus: var(--vscode-focusBorder);
+  --mono: var(--vscode-editor-font-family, ui-monospace, Menlo, Consolas, monospace);
+  --marker: #ffd34d;
+  --marker-ink: #17171a;
+  --go: var(--vscode-debugIcon-startForeground, #3fa66a);
+  --cell: 1.55rem;
+  --gap: 0.5rem;
+}
+body.vscode-light {
+  --marker: #ffdd75;
+}
+body.vscode-high-contrast,
+body.vscode-high-contrast-light {
+  --rule: var(--vscode-contrastBorder);
+}
+
+* {
+  box-sizing: border-box;
+}
+html {
+  container-type: inline-size;
+}
+body {
+  margin: 0;
+  padding: 0;
+  color: var(--ink);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size, 13px);
+  line-height: 1.45;
+}
+[hidden] {
+  display: none !important;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 1px solid var(--focus);
+  outline-offset: 1px;
+}
+.mono,
+.val,
+.val-input,
+.bit,
+.byte,
+.addr,
+.stack-item,
+.uart-log {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.muted,
+.note {
+  color: var(--soft);
+}
+.note {
+  margin: var(--gap) 0 0;
+  font-size: 0.92em;
+}
+
+/* ---- status ---- */
+
+.status {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--rule);
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+}
+.status-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.75rem;
+  min-width: 0;
+}
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+.dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--marker);
+}
+.state.running .dot {
+  background: var(--go);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .state.running .dot {
+    animation: none;
+  }
+}
+
+.seg {
+  display: inline-flex;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.seg button {
+  padding: 0.1rem 0.45rem;
+  border: 0;
+  background: transparent;
+  color: var(--soft);
+  font-size: 0.85em;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+.seg button + button {
+  border-left: 1px solid var(--rule);
+}
+.seg button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.seg button[aria-pressed='true'] {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+
+/* ---- sections ---- */
+
+.sections {
+  column-gap: 0;
+  column-rule: 1px solid var(--rule);
+}
+/* With room, the sections flow into columns of their own height. */
+@container (min-width: 680px) {
+  .sections {
+    columns: 2;
+  }
+}
+@container (min-width: 1040px) {
+  .sections {
+    columns: 3;
+  }
+}
+.section {
+  border-bottom: 1px solid var(--rule);
+  min-width: 0;
+  break-inside: avoid;
+}
+.section > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.75rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.section > summary::-webkit-details-marker {
+  display: none;
+}
+.section > summary::before {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  border-right: 1.5px solid var(--soft);
+  border-bottom: 1.5px solid var(--soft);
+  transform: rotate(-45deg);
+  transition: transform 120ms ease-out;
+}
+.section[open] > summary::before {
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+.section > summary:hover {
+  background: var(--hover);
+}
+.title {
+  font-size: 0.85em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vscode-sideBarSectionHeader-foreground, var(--ink));
+}
+.body {
+  padding: 0.15rem 0.75rem 0.85rem;
+}
+.sub {
+  margin: 0.8rem 0 0.35rem;
+  font-size: 0.92em;
+  font-weight: 600;
+}
+.sub .muted {
+  font-weight: 400;
+}
+
+/* ---- values ---- */
+
+.cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.4rem, 1fr));
+  gap: 0.35rem;
+}
+.cells.eight {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@container (min-width: 430px) {
+  .cells.eight {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+.cells.wide {
+  grid-template-columns: repeat(auto-fill, minmax(5.6rem, 1fr));
+  margin-top: 0.4rem;
+}
+.cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
+  min-width: 0;
+  padding: 0.25rem 0.4rem 0.3rem;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+}
+.cell .name,
+.port-row .name,
+.timer-row .name {
+  color: var(--soft);
+  font-size: 0.85em;
+}
+.val {
+  display: inline-block;
+  max-width: 100%;
+  margin: 0 -0.2rem;
+  padding: 0 0.2rem;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  font-size: 1.05em;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+button.val {
+  cursor: text;
+}
+button.val:hover {
+  background: var(--hover);
+}
+.val.changed,
+.bit.changed,
+.byte.changed,
+.flag.changed {
+  background: var(--marker);
+  color: var(--marker-ink);
+}
+/* Binary does not fit on one line of a cell: it wraps between nibbles. */
+body.binary .cells.eight {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+body.binary .cell .val {
+  white-space: normal;
+  font-size: 0.92em;
+  line-height: 1.3;
+}
+.val-input {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0 -0.2rem;
+  padding: 0 0.2rem;
+  border: 1px solid var(--focus);
+  border-radius: 3px;
+  outline: 0;
+  background: var(--raised);
+  color: var(--vscode-input-foreground);
+  font-size: 1.05em;
+}
+
+.flags {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+  margin-top: 0.4rem;
+}
+.flag {
+  height: var(--cell);
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--soft);
+  font-size: 0.8em;
+  cursor: pointer;
+}
+.flag:disabled {
+  cursor: default;
+}
+.flag:not(:disabled):hover {
+  border-color: var(--ink);
+}
+.flag.on {
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+  background: var(--raised);
+}
+.flag.on.changed {
+  border-color: var(--marker);
+}
+
+.sub-details {
+  margin-top: 0.7rem;
+}
+.sub-details > summary {
+  color: var(--soft);
+  cursor: pointer;
+}
+
+/* ---- ports ---- */
+
+.ports {
+  display: grid;
+  gap: 3px;
+}
+.port-row {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) 2.6rem;
+  align-items: center;
+  gap: 0.4rem;
+}
+.port-row > :last-child {
+  justify-self: end;
+}
+.port-row.legend {
+  color: var(--soft);
+  font-size: 0.8em;
+}
+.bits {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 2px;
+}
+.legend .bits span {
+  text-align: center;
+}
+/* The gap between the two nibbles. */
+.bits > :nth-child(4) {
+  margin-right: 3px;
+}
+.bit {
+  height: var(--cell);
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--soft);
+  cursor: pointer;
+}
+.bit.on {
+  border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+  background: var(--raised);
+  color: var(--ink);
+  font-weight: 700;
+}
+.bit:hover {
+  border-color: var(--ink);
+}
+/* A pin the outside world is holding low. */
+.bit.held {
+  border-style: dashed;
+  border-color: var(--ink);
+}
+
+/* ---- peripherals ---- */
+
+.peripheral {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+.peripheral + .peripheral {
+  margin-top: 0.75rem;
+}
+.plate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 7.5rem;
+  min-height: 3.2rem;
+  padding: 0.5rem;
+  border-radius: 6px;
+  background: #121419;
+}
+.seven-seg {
+  height: 5.2rem;
+}
+.segment {
+  fill: #272c38;
+  transition: fill 80ms linear;
+}
+.segment.lit {
+  fill: #ff4d3d;
+}
+.leds {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 3px;
+  width: 100%;
+}
+.led {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  color: #8b90a0;
+  font: 0.7em var(--mono);
+}
+.led i {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: #272c38;
+  transition: background 80ms linear;
+}
+.led.lit i {
+  background: #ff4d3d;
+  box-shadow: 0 0 6px rgb(255 77 61 / 0.75);
+}
+.controls {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.controls .sub {
+  margin: 0;
+}
+.pick,
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--soft);
+}
+.check input {
+  margin: 0;
+  accent-color: var(--vscode-button-background);
+}
+select {
+  padding: 0.1rem 0.25rem;
+  border: 1px solid var(--vscode-dropdown-border, var(--rule));
+  border-radius: 3px;
+  background: var(--vscode-dropdown-background);
+  color: var(--vscode-dropdown-foreground);
+  font-family: var(--mono);
+}
+
+/* ---- timers ---- */
+
+.timers {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 0.6rem;
+}
+.timer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.5rem;
+}
+.timer-row .name {
+  width: 1.4rem;
+}
+.timer-row .val {
+  margin: 0;
+  min-width: 4.2ch;
+}
+.mode {
+  font-size: 0.9em;
+}
+.lamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+.lamp {
+  padding: 0 0.35rem;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  color: var(--soft);
+  font-size: 0.8em;
+  line-height: 1.5;
+}
+.lamp.on {
+  border-color: var(--go);
+  background: color-mix(in srgb, var(--go) 22%, transparent);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ---- uart ---- */
+
+.uart-log {
+  height: 6.5rem;
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--vscode-editor-background);
+  font-size: 0.95em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.uart-log.empty {
+  color: var(--soft);
+  font-family: var(--vscode-font-family);
+}
+.uart-form {
+  display: flex;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+.text {
+  flex: 1;
+  min-width: 0;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--vscode-input-border, var(--rule));
+  border-radius: 3px;
+  background: var(--raised);
+  color: var(--vscode-input-foreground);
+}
+.text::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+.action {
+  padding: 0.2rem 0.75rem;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 3px;
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  cursor: pointer;
+}
+.action:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+.action.primary {
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+}
+.action.primary:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
+/* ---- memory ---- */
+
+.ram {
+  display: grid;
+  grid-template-columns: auto repeat(8, minmax(0, 1fr));
+  gap: 1px 2px;
+  font-size: 0.88em;
+}
+/* In a narrow side bar the 32 rows scroll inside the section. */
+@container (max-width: 429px) {
+  .ram {
+    max-height: 19rem;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+}
+.ram .addr {
+  padding-right: 0.35rem;
+  color: var(--soft);
+  align-self: center;
+}
+/* Sixteen bytes a row once there is room: every second address goes. */
+@container (min-width: 430px) {
+  .ram {
+    grid-template-columns: auto repeat(16, minmax(0, 1fr));
+  }
+  .ram .addr:nth-of-type(even) {
+    display: none;
+  }
+}
+.byte {
+  height: 1.35rem;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  cursor: text;
+}
+.byte.zero {
+  color: color-mix(in srgb, var(--soft) 60%, transparent);
+}
+.byte.bank {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.byte:hover {
+  background: var(--hover);
+}
+.byte.sp,
+.key.sp {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+/* The field for a byte lies over it, so the table keeps its shape. */
+.ram {
+  position: relative;
+}
+.ram .val-input.over {
+  position: absolute;
+  margin: 0;
+  width: 5ch !important;
+  height: 1.35rem;
+  font-size: 1em;
+  z-index: 1;
+}
+.ram-key {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.45rem;
+  color: var(--soft);
+  font-size: 0.85em;
+}
+.key {
+  padding: 0 0.35rem;
+  border-radius: 2px;
+}
+.key.bank {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+}
+.stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+.stack-item {
+  padding: 0 0.35rem;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+}
+.stack-item.top {
+  border-color: var(--ink);
+}
+
+/* ---- the rest ---- */
+
+.legend-note {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem 1rem;
+}
+.swatch {
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 2px;
+  background: var(--marker);
+}
+.idle {
+  max-width: 34rem;
+  padding: 1rem 0.9rem;
+}
+.idle h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.1em;
+  font-weight: 600;
+}
+.idle p {
+  margin: 0 0 0.9rem;
+  color: var(--soft);
+}
+.toast {
+  position: fixed;
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  z-index: 3;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--vscode-inputValidation-errorBorder, #be1100);
+  border-radius: 4px;
+  background: var(--vscode-inputValidation-errorBackground, #5a1d1d);
+  color: var(--vscode-inputValidation-errorForeground, var(--ink));
+  cursor: pointer;
+}

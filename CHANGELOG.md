@@ -23,6 +23,12 @@ Debugger (new, type `mcsasm`):
 - Expressions in Watch and as new values, and compound assignments in
   the Debug Console (`R1 ^= 0b1`, `R1 = ~R1`, `P1.IN &= ~(1 << 3)`).
 - Serial output appears in the Debug Console; `uart TEXT` sends input.
+- Machine panel, in the MCS Live side bar and as an editor tab: the
+  registers and flags, port pins, a seven-segment display and LEDs, the
+  timers, the serial port and internal RAM, drawn and kept up to date
+  while the program runs. What changed since the last stop is marked.
+  Values, flags, pins and RAM bytes are changed by clicking them, and
+  text is sent to the serial port from the panel.
 - The MCS Live view shows numbers in hex, binary or decimal.
 - Inline values: while paused, the value of each register, SFR, direct
   address and bit is shown next to the line that names it.

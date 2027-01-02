@@ -6,6 +6,7 @@ import { LANGUAGE_IDS } from '../dialect';
 import { McsDebugSession, type DebugHost } from './debugSession';
 import { OperandInlineValuesProvider } from './inlineValues';
 import { activateLiveView } from './liveView';
+import { activateMachinePanel } from '../panel/machinePanel';
 
 const DEBUG_TYPE = 'mcsasm';
 const CONFIG_NAME = 'Debug A51/A251 File';
@@ -21,9 +22,12 @@ function launchConfigFor(document: vscode.TextDocument): vscode.DebugConfigurati
   };
 }
 
+/** The assembly file being edited. When the focus is somewhere that is
+ * not a text editor (the Machine panel in a tab), one that is visible. */
 function activeAssemblyDocument(): vscode.TextDocument | undefined {
-  const document = vscode.window.activeTextEditor?.document;
-  return document && LANGUAGE_IDS.includes(document.languageId) ? document : undefined;
+  const editors = [vscode.window.activeTextEditor, ...vscode.window.visibleTextEditors];
+  return editors.find((editor) => editor && LANGUAGE_IDS.includes(editor.document.languageId))
+    ?.document;
 }
 
 class ConfigurationProvider implements vscode.DebugConfigurationProvider {
@@ -66,6 +70,7 @@ const host: DebugHost = {
 
 export function activateDebug(context: vscode.ExtensionContext, rt: Runtime): void {
   activateLiveView(context, DEBUG_TYPE);
+  activateMachinePanel(context, DEBUG_TYPE, DEBUG_COMMAND);
   context.subscriptions.push(
     vscode.commands.registerCommand(DEBUG_COMMAND, () => {
       const document = activeAssemblyDocument();

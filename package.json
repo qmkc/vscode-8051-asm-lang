@@ -38,8 +38,8 @@
     "prebuild": "node scripts/build-grammar.js && node scripts/build-locales.js",
     "build": "node esbuild.js --production",
     "watch": "pnpm run prebuild && node esbuild.js --watch",
-    "typecheck": "node scripts/build-locales.js && tsc --noEmit",
-    "lint": "eslint src",
+    "typecheck": "node scripts/build-locales.js && tsc --noEmit && tsc --noEmit -p webview",
+    "lint": "eslint src webview",
     "test": "node scripts/build-locales.js && node scripts/test.js",
     "test:integration": "node scripts/build-locales.js && node scripts/test.js --integration && vscode-test",
     "package": "vsce package --no-dependencies",
@@ -259,6 +259,12 @@
       {
         "command": "mcsAsm.live.togglePin",
         "title": "Toggle Pin Level"
+      },
+      {
+        "command": "mcsAsm.machine.open",
+        "title": "Open Machine Panel in an Editor Tab",
+        "category": "MCS Assembly",
+        "icon": "$(open-preview)"
       }
     ],
     "viewsContainers": {
@@ -273,8 +279,14 @@
     "views": {
       "mcsAsmLive": [
         {
+          "type": "webview",
+          "id": "mcsAsm.machine",
+          "name": "Machine",
+          "when": "debugType == 'mcsasm' || editorLangId == 'a51' || editorLangId == 'a251' || activeWebviewPanelId == 'mcsAsm.machine'"
+        },
+        {
           "id": "mcsAsm.live",
-          "name": "MCS Live",
+          "name": "Watch & Variables",
           "when": "debugType == 'mcsasm'"
         }
       ]
@@ -294,6 +306,11 @@
         {
           "command": "mcsAsm.live.sendUart",
           "when": "view == mcsAsm.live",
+          "group": "navigation"
+        },
+        {
+          "command": "mcsAsm.machine.open",
+          "when": "view == mcsAsm.machine",
           "group": "navigation"
         }
       ],

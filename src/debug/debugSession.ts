@@ -18,7 +18,13 @@ import {
   Thread,
 } from '@vscode/debugadapter';
 import type { DebugProtocol } from '@vscode/debugprotocol';
-import type { AssembleResult, MemoryWatch, Runtime, Simulator } from '@mcs-runtime/core';
+import {
+  readRegister,
+  type AssembleResult,
+  type MemoryWatch,
+  type Runtime,
+  type Simulator,
+} from '@mcs-runtime/core';
 
 import { assembleProgram } from '../assembleProgram';
 import { assign, parseAssignment, show, valueOf } from './assign';
@@ -29,6 +35,7 @@ import { codeEnd, parseMemoryReference, readMemory, writeMemory } from './memory
 import {
   bankRegistersScope,
   isStored,
+  mcs251RegisterNames,
   mcs251RegistersScope,
   memoryScope,
   peripheralsScope,
@@ -38,6 +45,7 @@ import {
   timingVariables,
 } from './registerVariables';
 import { readStorage, storageOf, type Storage } from './storage';
+import type { PanelState } from '../panel/view';
 
 /** What the session needs from the editor. */
 export interface DebugHost {
@@ -140,6 +148,9 @@ function stopped(reason: string, text?: string): DebugProtocol.StoppedEvent {
   return event;
 }
 
+/** How much serial output is kept for the Machine panel. */
+const UART_LOG_LENGTH = 4000;
+
 export class McsDebugSession extends DebugSession {
   private readonly limits: SessionLimits;
   private programPath = '';
@@ -162,6 +173,11 @@ export class McsDebugSession extends DebugSession {
   private pauseRequested = false;
   /** A stop found while the program was between two run slices. */
   private pendingStop: DebugProtocol.StoppedEvent | undefined;
+  /** How many times the program has stopped. */
+  private stops = 0;
+  /** The newest part of what the program sent on its serial port. */
+  private uartLog = '';
+  private uartTotal = 0;
 
   constructor(
     private readonly rt: Runtime,
@@ -177,6 +193,13 @@ export class McsDebugSession extends DebugSession {
   override dispose(): void {
     this.release();
     super.dispose();
+  }
+
+  override sendEvent(event: DebugProtocol.Event): void {
+    if (event.event === 'stopped') {
+      this.stops++;
+    }
+    super.sendEvent(event);
   }
 
   // ---- requests ----
@@ -395,16 +418,23 @@ export class McsDebugSession extends DebugSession {
 
   /** Requests of this adapter's own: `mcsSendUart` with `{ text }`
    * feeds the serial port's receiver; `mcsSymbols` lists the program's
-   * symbols. */
+   * symbols; `mcsPanel` reads the whole machine for the Machine panel,
+   * running or not; `mcsSetIdata` with `{ address, value }` writes a
+   * byte of internal RAM, which above 7FH has no name to assign to. */
   protected override customRequest(
     command: string,
     response: DebugProtocol.Response,
-    args: { text?: string } | undefined,
+    args: { text?: string; address?: number; value?: string } | undefined,
   ): void {
     if (command === 'mcsSymbols') {
       // For the editor's inline values: which names are places in memory.
       response.body = { symbols: this.program?.labels ?? [] };
       this.sendResponse(response);
+    } else if (command === 'mcsPanel' && this.sim) {
+      response.body = this.panelState(this.sim);
+      this.sendResponse(response);
+    } else if (command === 'mcsSetIdata' && this.sim) {
+      this.setIdata(this.sim, response, args?.address ?? -1, args?.value ?? '');
     } else if (command === 'mcsSendUart' && this.sim) {
       this.sim.sendUart(args?.text ?? '');
       this.sendResponse(response);
@@ -414,6 +444,59 @@ export class McsDebugSession extends DebugSession {
     }
   }
 
+  private setIdata(
+    sim: Simulator,
+    response: DebugProtocol.Response,
+    address: number,
+    text: string,
+  ): void {
+    try {
+      const value = valueOf(sim, this.program?.labels ?? [], text);
+      if (!Number.isInteger(address) || address < 0 || address > 0xff) {
+        throw new Error('Internal RAM is 00H-FFH.');
+      }
+      if (!Number.isInteger(value) || value < 0 || value > 0xff) {
+        throw new Error(`${text.trim()} does not fit in a byte.`);
+      }
+      sim.writeIdata(address, value);
+      this.rememberData(sim);
+    } catch (error) {
+      this.sendErrorResponse(
+        response,
+        3005,
+        error instanceof Error ? error.message : String(error),
+      );
+      return;
+    }
+    this.sendResponse(response);
+    this.sendEvent(new InvalidatedEvent(['variables']));
+  }
+
+  private panelState(sim: Simulator): PanelState {
+    // Between two run slices the serial output has not been shown yet.
+    this.flushUart(sim);
+    const snapshot = sim.snapshot();
+    return {
+      running: this.running,
+      stops: this.stops,
+      core: snapshot.core,
+      pc: snapshot.pc,
+      pcDigits: this.addressDigits,
+      cycles: snapshot.cycles,
+      megahertz: this.oscillatorMHz,
+      idata: Array.from(snapshot.idata),
+      sfr: Array.from(snapshot.sfr),
+      pins: Array.from(snapshot.pins),
+      portInputs: Array.from(snapshot.portInputs),
+      extra: mcs251RegisterNames(snapshot).flatMap((name) => {
+        const reg = readRegister(snapshot, name);
+        return reg ? [{ name, value: reg.value, bits: reg.bits }] : [];
+      }),
+      uart: this.uartLog,
+      uartTotal: this.uartTotal,
+    };
+  }
+
   private change(
     response: DebugProtocol.SetVariableResponse | DebugProtocol.SetExpressionResponse,
     target: string,
@@ -421,6 +504,10 @@ export class McsDebugSession extends DebugSession {
   ): void {
     if (!this.sim || !this.program) {
       this.sendErrorResponse(response, 3005, 'No program is loaded.');
+      return;
+    }
+    if (this.running && target.trim().toUpperCase() === 'PC') {
+      this.sendErrorResponse(response, 3006, 'Pause the program before moving where it executes.');
       return;
     }
     try {
@@ -1080,7 +1167,10 @@ export class McsDebugSession extends DebugSession {
   private flushUart(sim: Simulator): void {
     const bytes = sim.takeUartOutput();
     if (bytes.length > 0) {
-      this.sendEvent(new OutputEvent(String.fromCharCode(...bytes), 'stdout'));
+      const text = String.fromCharCode(...bytes);
+      this.uartLog = (this.uartLog + text).slice(-UART_LOG_LENGTH);
+      this.uartTotal += text.length;
+      this.sendEvent(new OutputEvent(text, 'stdout'));
     }
   }
 
